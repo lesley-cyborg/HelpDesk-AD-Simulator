@@ -39,15 +39,14 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
 - Part 8 DONE: 8/8 core tests green (clock 4 + rng 4); ee9c147 pushed. Core
   foundation (clock + rng) complete.
 - Part 9 DONE: shared build/lint/structure green; core 8/8; e3ef49d pushed.
-- Part 10: migration 20261216231947_init applied; seed idempotency PROVEN (two
-  identical {1,1,1,1} runs); lint/structure green. FIX: reset-db.mjs used
-  require.resolve("prisma") (= types entry, not CLI) -> read bin from package.json.
-- NOTE: package.json#prisma deprecation warning is expected on Prisma 6 (ADR-007).
+- Part 10 DONE: reset works; committed 33a5295 + pushed. Database layer complete.
+- Part 11a: server config + 4 plugins (clock/auth/errors/logging) delivered.
+  11b wires app.ts + main.ts + /api/domain/root + /api/health + API test.
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 10 (database layer) — reset fix.
-Last completed: migration + idempotent seed proven; reset-db.mjs fixed (resolve CLI via bin field).
-Next: re-test db:reset + db:seed, commit Part 10 -> Part 11 (Fastify server: /api/domain/root + /api/health + API test).
+Phase: P0, Part 11a (server plugins).
+Last completed: 33a5295 pushed (DB layer); config + clock/auth/errors/logging plugins delivered.
+Next: server typecheck/lint + commit -> Part 11b (app.ts + main.ts + routes + API test, run server
