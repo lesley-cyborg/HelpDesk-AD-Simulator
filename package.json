@@ -2,6 +2,7 @@
   "name": "helpdesk-ad-simulator",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@11.12.0",
   "engines": {
     "node": ">=22"
   },
@@ -18,6 +19,10 @@
     "verify": "pnpm lint && pnpm test && pnpm build"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0"
   }
 }

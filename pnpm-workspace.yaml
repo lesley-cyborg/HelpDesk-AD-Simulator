@@ -3,11 +3,12 @@ packages:
   - "apps/*"
   - "packages/*"
 
-# pnpm >=10 blocks dependency postinstall scripts unless allowlisted.
-# Prisma needs its engine download; esbuild needs its platform binary.
-# [VERIFY] confirm these names against the install output on your pnpm version.
-onlyBuiltDependencies:
-  - "@prisma/client"
-  - "@prisma/engines"
-  - "prisma"
-  - "esbuild"
+# pnpm 11 removed onlyBuiltDependencies. allowBuilds (name -> bool) is the only
+# approval list it reads; strictDepBuilds=true FAILS install on unapproved builds.
+# If install reports ERR_PNPM_IGNORED_BUILDS, approve exactly the listed names.
+allowBuilds:
+  "@prisma/client": true
+  "@prisma/engines": true
+  prisma: true
+  esbuild: true
+  "@tailwindcss/oxide": true
