@@ -25,16 +25,16 @@ Git verified: origin = lesley-cyborg/HelpDesk-AD-Simulator, main pushed (2959631
 RESOLVED: tsconfigs saved; lint/build/web-tsc all exit 0; committed 0846baf, pushed to main. Parts 3+4 complete.
 apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
 - DONE: structure acceptance PROVEN (0 -> stray 1 -> 0); fix committed 2135302 pushed; apps/server/.env.example tracked.
-- SECURITY (ADR-008): effect override ^3.22.1 (safe patch); deepmerge-ts risk
-  accepted (v8 breaks @prisma/config; config-time only, no untrusted input).
-- GIT LANDMINE: stale in-progress rebase on stray 'master' (edit of 7fe5ce4).
-  main is canonical + pushed (2135302). Read-only diagnostics requested; do NOT
-  rebase --continue / checkout master / delete until prescribed.
+- SECURITY confirmed: pnpm audit now 1 high (deepmerge-ts, accepted); effect gone.
+  Committed 8341c10 + pushed. GitHub banner lags Dependabot re-scan.
+- GIT diagnostics STILL not pasted (skipped twice). Required before cleanup.
+  Part 6 living docs delivered: FIDELITY, VERIFY, GLOSSARY, ROADMAP (P0-seeded).
 
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Last completed: structure acceptance proven; 2135302 pushed; effect override + ADR-008; deepmerge-ts risk accepted.
-Next: paste git diagnostics + audit result -> prescribe git cleanup, then Part 6 (docs set).
+Phase: P0, Part 6 (living docs) + git cleanup pending.
+Last completed: audit 1 high (accepted); 8341c10 pushed; FIDELITY/VERIFY/GLOSSARY/ROADMAP seeded.
+Next: PASTE 3 git diagnostics -> prescribe cleanup; then PROJECT_BRIEF + README + p0-fou
