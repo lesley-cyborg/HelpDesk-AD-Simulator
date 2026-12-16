@@ -19,5 +19,8 @@ Append every phase; never delete history.
   subdomain of an owned public domain; `.local` collides with mDNS. Taught, not hidden.
 - [ASSUMPTION] Single DirectoryObject table (ADR-004). Mirrors AD's single flat
   database; per-type tables would be a refactor, not a fidelity gain.
-- [ASSUMPTION] Toolchain pins TS 5.x / Prisma 6.x (ADR-007) for ecosystem stability
-  — an engineering choice, unrelated to AD fidelity.
+- [SIMPLIFIED] Deterministic DB identities: explicit string IDs + a fixed lab
+  domain SID (no Prisma cuid()/random), so seeds/tests/scenarios reproduce. Real
+  AD generates random objectGUID/SID; ours come from the seeded RNG (P1a).
+- [SIMPLIFIED] No DB wall-clock defaults (@default(now())); meaningful timestamps
+  are set from the virtual clock when introduced (P1b), keeping time deterministic.

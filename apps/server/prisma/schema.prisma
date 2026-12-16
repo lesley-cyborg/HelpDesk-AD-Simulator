@@ -1,0 +1,69 @@
+// P0 base schema. SQLite now (Postgres later = provider swap). One shared store;
+// per-DC state + replication metadata arrive P1a/P1b (see comments). IDs are
+// explicit deterministic strings (NO cuid/random) so seeds/tests/scenarios
+// reproduce. Meaningful timestamps come from the virtual clock (P1b), not now().
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Logical hierarchy: forest -> tree -> domain -> OU (DirectoryObject).
+model Forest {
+  id    String @id
+  name  String @unique
+  trees Tree[]
+  // P1a: FSMO role holders (Schema Master, Domain Naming Master) read-only.
+}
+
+model Tree {
+  id       String   @id
+  forestId String
+  forest   Forest   @relation(fields: [forestId], references: [id])
+  name     String
+  domains  Domain[]
+}
+
+model Domain {
+  id              String            @id
+  treeId          String
+  tree            Tree              @relation(fields: [treeId], references: [id])
+  dnsName         String            @unique
+  netbiosName     String            @unique
+  domainSid       String            @unique
+  functionalLevel String            @default("Windows2022")
+  objects         DirectoryObject[]
+  // P1a: DomainController[] (2 DCs; FSMO/GC flags). P1b: DcObjectState (per-DC
+  // lastLogon/badPwdCount, non-replicated) + replication metadata.
+}
+
+// One table for every object class (mirrors AD's flat ntds.dit) — ADR-004.
+// P0 creates the table; P1a seeds built-ins + objects and adds real attributes
+// (sAMAccountName, userPrincipalName, userAccountControl, pwdLastSet, ...).
+model DirectoryObject {
+  id                  String            @id
+  objectGUID          String            @unique
+  objectSid           String?           @unique
+  objectClass         String
+  cn                  String
+  domainId            String
+  domain              Domain            @relation(fields: [domainId], references: [id])
+  parentId            String?
+  parent              DirectoryObject?  @relation("ObjectTree", fields: [parentId], references: [id])
+  children            DirectoryObject[] @relation("ObjectTree")
+  protectFromDeletion Boolean           @default(false)
+
+  @@index([domainId])
+  @@index([parentId])
+}
+
+// Singleton: the ONE virtual clock offset + ONE seeded RNG seed.
+model SimState {
+  id            Int @id @default(1)
+  clockOffsetMs Int @default(0)
+  rngSeed       Int @default(42)
+}

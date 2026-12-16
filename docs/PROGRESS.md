@@ -38,13 +38,16 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
   committed fcbf4b0. (Vitest 5 fails empty test stubs -> rng.test.ts was empty.)
 - Part 8 DONE: 8/8 core tests green (clock 4 + rng 4); ee9c147 pushed. Core
   foundation (clock + rng) complete.
-- Part 9: shared constants (UAC, RIDs/SIDs, event IDs, ports) — values verified
-  against MS Learn / Ultimate Windows Security before coding (see VERIFY.md).
+- Part 9 DONE: shared build/lint/structure green; core 8/8; e3ef49d pushed.
+- Part 10: migration 20261216231947_init applied; seed idempotency PROVEN (two
+  identical {1,1,1,1} runs); lint/structure green. FIX: reset-db.mjs used
+  require.resolve("prisma") (= types entry, not CLI) -> read bin from package.json.
+- NOTE: package.json#prisma deprecation warning is expected on Prisma 6 (ADR-007).
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 9 (shared constants).
-Last completed: 8/8 core tests green; ee9c147 pushed; shared constants (verified values) delivered.
-Next: shared build/lint/structure + commit/push -> Part 10 (Prisma schema + migration + idempotent seed + reset/seed scripts).
+Phase: P0, Part 10 (database layer) — reset fix.
+Last completed: migration + idempotent seed proven; reset-db.mjs fixed (resolve CLI via bin field).
+Next: re-test db:reset + db:seed, commit Part 10 -> Part 11 (Fastify server: /api/domain/root + /api/health + API test).
