@@ -12,3 +12,10 @@ allowBuilds:
   prisma: true
   esbuild: true
   "@tailwindcss/oxide": true
+
+# Security overrides (ADR-008). effect ^3.22.1 is a safe patch fixing
+# GHSA-7589-6fvf-x4pw (ReDoS) pulled via @prisma/config. Remove once Prisma
+# bumps @prisma/config (prisma/orm#31125). deepmerge-ts is NOT overridden: v8
+# breaks @prisma/config (prisma/orm#30052); accepted risk, see ADR-008/VERIFY.md.
+overrides:
+  effect: "^3.22.1"

@@ -2,6 +2,18 @@
 
 ## 
 
+## ADR-008 (Accepted 2026-12-16) — transitive Prisma advisories triage
+pnpm audit: 2 high, both via @prisma/config (Prisma 6.19.3, config-time only).
+- effect <=3.22.0 (GHSA-7589-6fvf-x4pw, ReDoS): override ^3.22.1 in
+  pnpm-workspace.yaml — a patch, API-safe. Remove once Prisma bumps
+  @prisma/config (track prisma/orm#31125).
+- deepmerge-ts <8.0.0 (GHSA-ggr8-5vv4-36mx, stack exhaustion): NOT overridden.
+  v8 is a major with breaking changes touching @prisma/config (prisma/orm#30052);
+  forcing it risks the CLI needed for migrations. @prisma/config merges OUR
+  config only (no untrusted/recursive input) -> negligible real exploitability.
+  Accepted risk; revisit on a safe upstream bump. Detail in docs/VERIFY.md.
+
+
 ## ADR-007 (Accepted 2026-12-16) — toolchain pins, evidence-based
 
 typescript pinned to 5.x: latest (7.0.2) is the native Go compiler;

@@ -20,18 +20,21 @@ Current phase: **P0 — Foundation + walking skeleton** (estimate 14 focused h;
 
 Q1–Q3 answered 2026-12-16: greenfield; app name = HelpDesk-AD-Simulator
 (company/domain/persona kept [ASSUMPTION]); ADR-002 approved.
-Full filtered listing verified 2026-12-16: matches locked tree + ADR-002 files delivered so far; no strays. (GitHub repo had prior Copilot commits / PR #1; working tree clean Toolchain verified: node 24.16.0, pnpm 11.12.0, TS 5.9.3, ESLint 10.17.0, typescript-eslint 8.76.0, Prisma 6.19.3, Vite 8.4.4, Vitest 5.1.2, React 19.3.1.
+Full filtered listing verified 2026-12-16: matches locked tree + ADR-002 files delivered so far; no strays. GitHub repo had prior Copilot commits / PR #1; working tree clean Toolchain verified: node 24.16.0, pnpm 11.12.0, TS 5.9.3, ESLint 10.17.0, typescript-eslint 8.76.0, Prisma 6.19.3, Vite 8.4.4, Vitest 5.1.2, React 19.3.1.
 Git verified: origin = lesley-cyborg/HelpDesk-AD-Simulator, main pushed (2959631).
 RESOLVED: tsconfigs saved; lint/build/web-tsc all exit 0; committed 0846baf, pushed to main. Parts 3+4 complete.
 apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
-GAP: structure check + stray-file negative test NOT yet run (P0 acceptance).
-FIX: check-structure.mjs allowlist missed apps/server/.env.example; corrected.
-apps/server/.env.example re-delivered (was absent from commit 943e119).
-SECURITY: GitHub Dependabot reports 2 high vulns -> run pnpm audit, triage.
+- DONE: structure acceptance PROVEN (0 -> stray 1 -> 0); fix committed 2135302 pushed; apps/server/.env.example tracked.
+- SECURITY (ADR-008): effect override ^3.22.1 (safe patch); deepmerge-ts risk
+  accepted (v8 breaks @prisma/config; config-time only, no untrusted input).
+- GIT LANDMINE: stale in-progress rebase on stray 'master' (edit of 7fe5ce4).
+  main is canonical + pushed (2135302). Read-only diagnostics requested; do NOT
+  rebase --continue / checkout master / delete until prescribed.
 
 
 ## Resume note
 
-Phase: P0, Part 5 of ~14.
-Last completed: Parts 3+4 committed (0846baf) + pushed; all gates exit 0. Part 5 configs + structure checker delivered.
-+Next: structure check (+ stray-file negative test), web tsc, lint, commit/push → Part 6 (docs set).
+## Phase: P0, Part 5 complete + security/git triage.
+
+Last completed: structure acceptance proven; 2135302 pushed; effect override + ADR-008; deepmerge-ts risk accepted.
+Next: paste git diagnostics + audit result -> prescribe git cleanup, then Part 6 (docs set).
