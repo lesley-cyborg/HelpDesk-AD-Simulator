@@ -27,14 +27,16 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
 - DONE: structure acceptance PROVEN (0 -> stray 1 -> 0); fix committed 2135302 pushed; apps/server/.env.example tracked.
 - SECURITY confirmed: pnpm audit now 1 high (deepmerge-ts, accepted); effect gone.
   Committed 8341c10 + pushed. GitHub banner lags Dependabot re-scan.
-- GIT diagnostics STILL not pasted (skipped twice). Required before cleanup.
-  Part 6 living docs delivered: FIDELITY, VERIFY, GLOSSARY, ROADMAP (P0-seeded).
-
+- Part 6 living docs committed cd4cc59 + pushed. GitHub now reports 1 high
+  (effect alert closed on re-scan; deepmerge-ts accepted risk remains).
+- GIT diagnosed: orphaned rebase-merge state on redundant local 'master'
+  (7fe5ce4 = duplicate of main's 2959631). main canonical + pushed. Cleanup:
+  git rebase --quit (clears state, stays on main) -> verify -> delete master.
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 6 (living docs) + git cleanup pending.
-Last completed: audit 1 high (accepted); 8341c10 pushed; FIDELITY/VERIFY/GLOSSARY/ROADMAP seeded.
-Next: PASTE 3 git diagnostics -> prescribe cleanup; then PROJECT_BRIEF + README + p0-fou
+Phase: P0, Part 6 done; git cleanup prescribed; README delivered.
+Last completed: cd4cc59 pushed; GitHub 1 high (effect closed); git diagnosed (orphaned rebase on redundant master).
+Next: run git cleanup + paste verification -> Part 7 (PROJECT_BRIEF + p0-foundation), then core clock/rng + tests.
