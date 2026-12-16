@@ -29,14 +29,16 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
   Committed 8341c10 + pushed. GitHub banner lags Dependabot re-scan.
 - Part 6 living docs committed cd4cc59 + pushed. GitHub now reports 1 high
   (effect alert closed on re-scan; deepmerge-ts accepted risk remains).
-- GIT diagnosed: orphaned rebase-merge state on redundant local 'master'
-  (7fe5ce4 = duplicate of main's 2959631). main canonical + pushed. Cleanup:
-  git rebase --quit (clears state, stays on main) -> verify -> delete master.
+- GIT CLEAN: rebase --quit cleared orphaned state; master deleted (was 7fe5ce4,
+  a superseded subset of main). Single branch: main [origin/main]. Landmine gone.
+- p0-foundation.md reviewed + approved (aligns with brief; save UTF-8 if em-dashes
+  look garbled in editor).
+- Part 7: PROJECT_BRIEF.md (copy brief + corrected tree) + core clock module + tests.
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 6 done; git cleanup prescribed; README delivered.
-Last completed: cd4cc59 pushed; GitHub 1 high (effect closed); git diagnosed (orphaned rebase on redundant master).
-Next: run git cleanup + paste verification -> Part 7 (PROJECT_BRIEF + p0-foundation), then core clock/rng + tests.
+Phase: P0, Part 7 (PROJECT_BRIEF + core clock).
+Last completed: git fully clean (single main branch); p0-foundation approved; clock module + unit tests delivered.
+Next: run core tests/build/lint, populate PROJECT_BRIEF, commit/push -> Part 8 (core rng + shared constants).
