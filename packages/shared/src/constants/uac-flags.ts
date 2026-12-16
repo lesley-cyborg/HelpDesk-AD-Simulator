@@ -1,0 +1,40 @@
+// userAccountControl bit flags. Verified: Microsoft Learn KB305144 (2026-02-12).
+// Values are cumulative (bitwise OR). FIDELITY: LOCKOUT and PASSWORD_EXPIRED are
+// *computed* bits (msDS-User-Account-Control-Computed) on modern domains, NOT
+// writable UAC bits — we model them as read-only computed state in P1b.
+// Constants + types only (no logic in shared; bit helpers live in core later).
+
+export const UAC = {
+  SCRIPT: 0x0001,
+  ACCOUNTDISABLE: 0x0002,
+  HOMEDIR_REQUIRED: 0x0008,
+  LOCKOUT: 0x0010,
+  PASSWD_NOTREQD: 0x0020,
+  PASSWD_CANT_CHANGE: 0x0040,
+  ENCRYPTED_TEXT_PWD_ALLOWED: 0x0080,
+  TEMP_DUPLICATE_ACCOUNT: 0x0100,
+  NORMAL_ACCOUNT: 0x0200,
+  INTERDOMAIN_TRUST_ACCOUNT: 0x0800,
+  WORKSTATION_TRUST_ACCOUNT: 0x1000,
+  SERVER_TRUST_ACCOUNT: 0x2000,
+  DONT_EXPIRE_PASSWORD: 0x10000,
+  MNS_LOGON_ACCOUNT: 0x20000,
+  SMARTCARD_REQUIRED: 0x40000,
+  TRUSTED_FOR_DELEGATION: 0x80000,
+  NOT_DELEGATED: 0x100000,
+  USE_DES_KEY_ONLY: 0x200000,
+  DONT_REQ_PREAUTH: 0x400000,
+  PASSWORD_EXPIRED: 0x800000,
+  TRUSTED_TO_AUTH_FOR_DELEGATION: 0x1000000,
+  PARTIAL_SECRETS_ACCOUNT: 0x04000000,
+} as const;
+
+export type UacFlag = keyof typeof UAC;
+
+// Verified default composites (KB305144 "UserAccountControl values").
+export const UAC_DEFAULT = {
+  NORMAL_USER: UAC.NORMAL_ACCOUNT, // 512
+  DISABLED_USER: UAC.NORMAL_ACCOUNT | UAC.ACCOUNTDISABLE, // 514
+  WORKSTATION: UAC.WORKSTATION_TRUST_ACCOUNT, // 4096
+  DOMAIN_CONTROLLER: UAC.SERVER_TRUST_ACCOUNT | UAC.TRUSTED_FOR_DELEGATION, // 532480
+} as const;

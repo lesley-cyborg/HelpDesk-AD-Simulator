@@ -12,9 +12,22 @@
   recursive input reaches deepmerge in this lab, so exploitability is negligible.
   Revisit when Prisma bumps @prisma/config (prisma/orm#30052).
 
+## Verified at P0 (shared constants, sourced)
+- UAC bit flags + composites (512/514/4096/532480): MS Learn KB305144. FIDELITY:
+  LOCKOUT & PASSWORD_EXPIRED are computed (msDS-User-Account-Control-Computed),
+  not writable UAC bits — model read-only in P1b.
+- Well-known RIDs/SIDs: MS Learn "Security identifiers". Builtin domain id = 32;
+  domain SID = S-1-5-21-<sub1>-<sub2>-<sub3>-<RID>; objectGUID never changes,
+  objectSID changes on cross-domain move (old SID -> sIDHistory).
+- AD ports + RPC dynamic 49152-65535: MS Learn firewall article. NTLM 4776 error
+  codes (C000006A wrong pwd, C0000234 locked, C0000072 disabled, C0000224
+  must-change-at-next-logon) verified for the P1b/P4 identity engine.
+- Security event IDs (4624/4625/4740/4767/4776/5136...): Ultimate Windows Security
+  Encyclopedia + MS Sentinel reference.
+
 ## To verify when implemented (by phase)
-- P1a: UAC flag bit values; well-known RIDs/SIDs (Administrator 500, Guest 501,
-  Domain Admins 512, etc.); DN escaping rules; sAMAccountName <=20 / UPN rules.
+- P1a: DN escaping rules; sAMAccountName <=20 / UPN rules; objectGUID/SID generation.
+  (UAC flags  RIDs/SIDs already verified at P0 — see above.)
 - P1b: lastLogon (non-replicated, per-DC) vs lastLogonTimestamp (replicated,
   ~14-day granularity); badPwdCount/lockout semantics; replication metadata.
 - P2a: GPO processing order (LSDOU: Local, Site, Domain, OU), enforcement/blocking,

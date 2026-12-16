@@ -24,7 +24,8 @@ Full filtered listing verified 2026-12-16: matches locked tree + ADR-002 files d
 Git verified: origin = lesley-cyborg/HelpDesk-AD-Simulator, main pushed (2959631).
 RESOLVED: tsconfigs saved; lint/build/web-tsc all exit 0; committed 0846baf, pushed to main. Parts 3+4 complete.
 apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
-- DONE: structure acceptance PROVEN (0 -> stray 1 -> 0); fix committed 2135302 pushed; apps/server/.env.example tracked.
+- DONE: structure acceptance PROVEN (0 -> stray 1 -> 0); 
+  fix committed 2135302 pushed; apps/server/.env.example tracked.
 - SECURITY confirmed: pnpm audit now 1 high (deepmerge-ts, accepted); effect gone.
   Committed 8341c10 + pushed. GitHub banner lags Dependabot re-scan.
 - Part 6 living docs committed cd4cc59 + pushed. GitHub now reports 1 high
@@ -35,11 +36,15 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
   look garbled in editor).
 - Part 7 DONE: PROJECT_BRIEF populated; clock 4/4 pass; build/lint/structure green;
   committed fcbf4b0. (Vitest 5 fails empty test stubs -> rng.test.ts was empty.)
-- Part 8: core seeded RNG (mulberry32) + tests; golden values verified by execution.
+- Part 8 DONE: 8/8 core tests green (clock 4 + rng 4); ee9c147 pushed. Core
+  foundation (clock + rng) complete.
+- Part 9: shared constants (UAC, RIDs/SIDs, event IDs, ports) — values verified
+  against MS Learn / Ultimate Windows Security before coding (see VERIFY.md).
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Last completed: clock 4/4 + PROJECT_BRIEF committed (fcbf4b0); RNG implemented to clear the empty-stub failure.
-Next: re-run core tests (expect 8 green), commit/push -> Part 9 (shared constants + Prisma schema/seed).
+Phase: P0, Part 9 (shared constants).
+Last completed: 8/8 core tests green; ee9c147 pushed; shared constants (verified values) delivered.
+Next: shared build/lint/structure + commit/push -> Part 10 (Prisma schema + migration + idempotent seed + reset/seed scripts).
