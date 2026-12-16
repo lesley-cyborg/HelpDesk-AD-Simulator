@@ -33,12 +33,13 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
   a superseded subset of main). Single branch: main [origin/main]. Landmine gone.
 - p0-foundation.md reviewed + approved (aligns with brief; save UTF-8 if em-dashes
   look garbled in editor).
-- Part 7: PROJECT_BRIEF.md (copy brief + corrected tree) + core clock module + tests.
+- Part 7 DONE: PROJECT_BRIEF populated; clock 4/4 pass; build/lint/structure green;
+  committed fcbf4b0. (Vitest 5 fails empty test stubs -> rng.test.ts was empty.)
+- Part 8: core seeded RNG (mulberry32) + tests; golden values verified by execution.
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 7 (PROJECT_BRIEF + core clock).
-Last completed: git fully clean (single main branch); p0-foundation approved; clock module + unit tests delivered.
-Next: run core tests/build/lint, populate PROJECT_BRIEF, commit/push -> Part 8 (core rng + shared constants).
+Last completed: clock 4/4 + PROJECT_BRIEF committed (fcbf4b0); RNG implemented to clear the empty-stub failure.
+Next: re-run core tests (expect 8 green), commit/push -> Part 9 (shared constants + Prisma schema/seed).
