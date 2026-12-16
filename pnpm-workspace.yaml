@@ -1,0 +1,13 @@
+# Workspaces: apps/* and packages/* per the locked tree.
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# pnpm >=10 blocks dependency postinstall scripts unless allowlisted.
+# Prisma needs its engine download; esbuild needs its platform binary.
+# [VERIFY] confirm these names against the install output on your pnpm version.
+onlyBuiltDependencies:
+  - "@prisma/client"
+  - "@prisma/engines"
+  - "prisma"
+  - "esbuild"

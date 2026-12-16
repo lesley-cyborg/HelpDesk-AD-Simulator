@@ -1,0 +1,60 @@
+# DECISIONS.md — short ADRs. Newest first.
+
+## ADR-006 (Accepted [ASSUMPTION]) — structure-checker semantics
+check-structure.mjs uses an allowlist: exact paths for named root/docs/scripts
+files; inside listed source directories, phase-appropriate files are allowed;
+unknown directories and stray root files FAIL. Generated artifacts are ignored:
+node_modules/, dist/, coverage/, test-results/, playwright-report/,
+apps/server/prisma/dev.db*, apps/server/.env, *.log. Rationale: the tree lists
+directories, not every future filename; the acceptance test (stray file fails)
+still holds.
+
+## ADR-005 (Accepted [ASSUMPTION]) — small P0 choices
+- Shared dev tooling (typescript, eslint, vitest) lives in the ROOT package.json;
+  runtime deps live in each workspace package. "Root scripts only" is read as
+  "no app code at root", not "no devDeps".
+- shadcn/ui components are deferred to P1a (first real UI) and will be vendored
+  into apps/web/src/components/ui — no components.json, no CLI.
+- Tailwind v4 via its Vite plugin (no tailwind.config / postcss file). [VERIFY]
+  confirm against the installed version in Part 2.
+- Auth P0–P3a: the auth plugin injects a fixed lab persona (Jordan Blake) on
+  every request; real local login arrives P3a, AD-backed login P4. Recorded in
+  FIDELITY.md as [SIMPLIFIED].
+- .local domain is a lab convention (mDNS collision in real networks); real AD
+  should use a subdomain of an owned public domain. Taught, not hidden.
+
+## ADR-004 (Accepted [ASSUMPTION]) — one DirectoryObject table
+All object classes (ou/container/user/computer/group/contact/share/printer/
+serviceAccount) share one table with an objectClass discriminator + nullable
+real attributes; per-DC state lives in a separate DcObjectState table (P1b).
+Mirrors AD's single flat database (ntds.dit), keeps DN/GUID/SID logic in one
+place, and avoids a schema rewrite at P1a. Veto if you prefer per-type tables.
+
+## ADR-003 (Accepted 2026-12-16) — names
+App: HelpDesk-AD-Simulator (user's choice, 2026-12-16). Company: Novatide Logistics. Domain/forest: novatide.local,
+NetBIOS NOVATIDE. DCs: NVT-DC01/02. Persona: Lesley Ninja (lninja), L1 Service
+ Desk. OU scheme: Admin{Tier0,Tier1,Tier2}, Novatide{Employees{Finance,
+HumanResources,IT,Sales,CustomerService,Warehouse,Fleet,Operations},Servers},
+Workstations, ServiceAccounts, SharedAccounts, Groups{Security,Distribution}.
+
+## ADR-002 (Accepted 2026-12-16) — tree amendment (tool-required files)
+ The locked stack cannot run without these 13 files, which the locked tree omits.
+On approval, docs/PROJECT_BRIEF.md's tree section is updated (protocol step 5):
+  packages/shared/package.json      packages/shared/tsconfig.json
+  packages/core/package.json        packages/core/tsconfig.json
+  apps/server/package.json          apps/server/tsconfig.json
+  apps/web/package.json             apps/web/tsconfig.json
+  eslint.config.js                  (flat config: dependency + clock/RNG rules)
+  apps/web/index.html               (Vite entry)
+  apps/web/vite.config.ts           (React + Tailwind plugin + /api dev proxy)
+  apps/web/playwright.config.ts     (e2e)
+  apps/server/.env.example          (DATABASE_URL; real .env is gitignored)
+No other additions. Anything else still requires a new ADR.
+
+## ADR-001 (Accepted — fixed by brief) — stack
+TypeScript pnpm monorepo: Fastify + Prisma/SQLite API, React+Vite SPA,
+Vitest + Playwright, pure logic in packages/core. Why: one language end-to-end
+means a solo beginner debugs one mental model; SQLite + Prisma gives real
+migrations with zero server setup (Postgres later is a provider swap); keeping
+clock/lockout/GPO/SLA math framework-free in core makes it unit-testable and
+reusable when a real LDAP backend replaces the simulator.

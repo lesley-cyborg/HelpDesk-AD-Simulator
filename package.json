@@ -1,0 +1,23 @@
+{
+  "name": "helpdesk-ad-simulator",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @hds/server --filter @hds/web dev",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "structure": "node scripts/check-structure.mjs",
+    "test": "node scripts/check-structure.mjs && pnpm -r test",
+    "e2e": "pnpm --filter @hds/web e2e",
+    "db:migrate": "pnpm --filter @hds/server db:migrate",
+    "db:reset": "node scripts/reset-db.mjs",
+    "db:seed": "node scripts/seed.mjs",
+    "verify": "pnpm lint && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

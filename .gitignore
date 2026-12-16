@@ -1,0 +1,23 @@
+# dependencies / build output
+node_modules/
+dist/
+coverage/
+
+# test artifacts
+test-results/
+playwright-report/
+
+# secrets & local config — .env is NEVER committed (brief rule)
+.env
+.env.*
+!.env.example
+
+# local SQLite databases (migrations ARE committed, data files are not)
+apps/server/prisma/*.db
+apps/server/prisma/*.db-journal
+
+# noise
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
