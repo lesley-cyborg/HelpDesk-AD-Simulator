@@ -36,7 +36,7 @@ const SCRIPT_FILES = new Set([
 const PACKAGE_ROOT_FILES = {
   "packages/shared": ["package.json", "tsconfig.json"],
   "packages/core": ["package.json", "tsconfig.json"],
-  "apps/server": ["package.json", "tsconfig.json"],
+  "apps/server": ["package.json", "tsconfig.json", ".env.example"],
   "apps/web": ["package.json", "tsconfig.json", "index.html", "vite.config.ts", "playwright.config.ts"],
 };
 

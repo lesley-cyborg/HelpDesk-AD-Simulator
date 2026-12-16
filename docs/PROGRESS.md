@@ -23,7 +23,11 @@ Q1–Q3 answered 2026-12-16: greenfield; app name = HelpDesk-AD-Simulator
 Full filtered listing verified 2026-12-16: matches locked tree + ADR-002 files delivered so far; no strays. (GitHub repo had prior Copilot commits / PR #1; working tree clean Toolchain verified: node 24.16.0, pnpm 11.12.0, TS 5.9.3, ESLint 10.17.0, typescript-eslint 8.76.0, Prisma 6.19.3, Vite 8.4.4, Vitest 5.1.2, React 19.3.1.
 Git verified: origin = lesley-cyborg/HelpDesk-AD-Simulator, main pushed (2959631).
 RESOLVED: tsconfigs saved; lint/build/web-tsc all exit 0; committed 0846baf, pushed to main. Parts 3+4 complete.
-NOTE: git LF->CRLF warnings are Windows autocrlf (harmless). Confirm apps/server/.env exists before the DB part (Test-Path apps/server/.env).
+apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
+GAP: structure check + stray-file negative test NOT yet run (P0 acceptance).
+FIX: check-structure.mjs allowlist missed apps/server/.env.example; corrected.
+apps/server/.env.example re-delivered (was absent from commit 943e119).
+SECURITY: GitHub Dependabot reports 2 high vulns -> run pnpm audit, triage.
 
 
 ## Resume note
