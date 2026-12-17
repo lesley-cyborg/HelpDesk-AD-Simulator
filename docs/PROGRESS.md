@@ -42,12 +42,14 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
 - Part 10 DONE: reset works; committed 33a5295 + pushed. Database layer complete.
 - Part 11a FIX: fastify-plugin was never installed (Part 3 omission) -> 18 TS
   errors, all cascades. Installed it; plugin source was correct.
-- Part 11b: app.ts (routes /api/health + /api/domain/root) + main.ts + API test.
+- Part 11b DONE: app + main + /api/domain/root + /api/health + API test committed + pushed.
+- Part 12 (FINAL P0): web shell (dark sidebar, INFRASTRUCTURE/KNOWLEDGE locked nav)
+  renders domain root; Playwright e2e test. When committed, P0 acceptance complete.
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 11b (server app + routes + API test).
-Last completed: fastify-plugin installed (fixes 11a build); app + main + /api/domain/root/api/health + API test delivered.
-Next: server build + API test (2 passing) + lint/structure + commit -> Part 12 (web shell renders domain
+Phase: P0, Part 12 (FINAL — web shell + e2e).
+Last completed: 11b committed + pushed; web shell + Playwright e2e delivered.
+Next: dev smoke test + lint/structure + e2e (Playwright browsers installed first) + commit -> P0 complete -> Part 13 = P1a kickoff (DirectoryObject seed + UAC/SID/DN logic).
