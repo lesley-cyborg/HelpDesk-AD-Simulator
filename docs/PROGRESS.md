@@ -40,13 +40,14 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
   foundation (clock + rng) complete.
 - Part 9 DONE: shared build/lint/structure green; core 8/8; e3ef49d pushed.
 - Part 10 DONE: reset works; committed 33a5295 + pushed. Database layer complete.
-- Part 11a: server config + 4 plugins (clock/auth/errors/logging) delivered.
-  11b wires app.ts + main.ts + /api/domain/root + /api/health + API test.
+- Part 11a FIX: fastify-plugin was never installed (Part 3 omission) -> 18 TS
+  errors, all cascades. Installed it; plugin source was correct.
+- Part 11b: app.ts (routes /api/health + /api/domain/root) + main.ts + API test.
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 11a (server plugins).
-Last completed: 33a5295 pushed (DB layer); config + clock/auth/errors/logging plugins delivered.
-Next: server typecheck/lint + commit -> Part 11b (app.ts + main.ts + routes + API test, run server
+Phase: P0, Part 11b (server app + routes + API test).
+Last completed: fastify-plugin installed (fixes 11a build); app + main + /api/domain/root/api/health + API test delivered.
+Next: server build + API test (2 passing) + lint/structure + commit -> Part 12 (web shell renders domain

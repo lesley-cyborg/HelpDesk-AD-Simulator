@@ -1,0 +1,42 @@
+import Fastify, { type FastifyInstance } from "fastify";
+import { loggingPlugin } from "./plugins/logging.js";
+import { errorsPlugin } from "./plugins/errors.js";
+import { authPlugin } from "./plugins/auth.js";
+import { clockPlugin } from "./plugins/clock.js";
+
+// Walking skeleton: routes query Prisma directly for now. P1a refactors the
+// directory endpoints into modules/directory (routes -> service -> repository).
+export async function buildApp(): Promise<FastifyInstance> {
+  const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" } });
+
+  await app.register(loggingPlugin);
+  await app.register(errorsPlugin);
+  await app.register(authPlugin);
+  await app.register(clockPlugin);
+
+  app.get("/api/health", async () => ({ status: "ok" }));
+
+  app.get("/api/domain/root", async () => {
+    const domain = await app.prisma.domain.findFirst({
+      include: { tree: { include: { forest: true } } },
+    });
+    if (!domain) {
+      throw Object.assign(new Error("Domain not seeded — run pnpm db:seed"), {
+        statusCode: 404,
+        code: "NOT_SEEDED",
+      });
+    }
+    return {
+      dnsName: domain.dnsName,
+      netbiosName: domain.netbiosName,
+      domainSid: domain.domainSid,
+      functionalLevel: domain.functionalLevel,
+      // Display DN for P0; proper DN parse/build/escape lands in core/dn (P1a).
+      dn: `DC=${domain.dnsName.split(".").join(",DC=")}`,
+      forest: domain.tree.forest.name,
+      tree: domain.tree.name,
+    };
+  });
+
+  return app;
+}
