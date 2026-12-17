@@ -5,6 +5,7 @@ Tags: [SIMPLIFIED] deliberate simplification · [ASSUMPTION] choice to veto ·
 Append every phase; never delete history.
 
 ## P0 — Foundation
+
 - [SIMPLIFIED] No wire protocols. We simulate AD/ITSM *semantics* in TypeScript;
   no real LDAP/Kerberos/DNS traffic. Real AD speaks LDAP (389/636), Kerberos (88),
   etc. — we model their effects, not their packets.

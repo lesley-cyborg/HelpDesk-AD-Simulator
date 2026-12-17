@@ -31,7 +31,11 @@ Current phase: **P0 — Foundation + walking skeleton** (estimate 14 focused h;
 2. 🔄 Schema extension + OU hierarchy + built-in containers + built-in accounts/groups
 3. (next) 150 employees seed + API tree view + web UI
 
-## Phase: P1a Part 2 (schema extension + built-ins seed).
+- P1a Part 1 DONE: migration applied, seed proven idempotent (41 objects); committed f8578d1 + pushed.
+- P1a Part 2: 150 employees seed + API tree view + web UI tree rendering.
 
-Last completed: DN logic proven (6 tests); schema extended with real AD attributes; seed script creates OU hierarchy + built-in containers + built-in accounts/groups.
-Next: migrate dev + seed twice (idempotent) + gates + commit -> P1a Part 3 (150 employees + API tree view + web UI).
+
+## Phase: P1a Part 2 (150 employees + API tree).
+
+Last completed: P1a Part 1 done (41 objects); seed expanded to 150 employees; /api/domain/tree endpoint + web tree view delivered.
+Next: reset + seed twice + API test (150 employees verified) + lint/structure + commit -> P1a Part 3 (UAC flag logic + DN parse/build tests).

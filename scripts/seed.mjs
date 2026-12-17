@@ -1,7 +1,8 @@
-// Idempotent P1a seed: OU hierarchy + built-in containers + built-in accounts +
-// built-in groups. Re-running upserts with no duplicates. Deterministic: GUIDs
-// are derived from each object's id, SIDs from the fixed domain SID + RID.
-// No Date/random here.
+// Idempotent P1a seed: forest / tree / domain + OU hierarchy + built-in
+// containers/accounts/groups + 150 employees across 8 departments.
+// Re-running upserts with no duplicates. Deterministic: GUIDs are derived from
+// each object's id, SIDs from the fixed domain SID + RID, employee names from
+// their index. No Date/random here.
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -66,6 +67,39 @@ async function upsertObject(data) {
   });
 }
 
+// ---- Employee generation --------------------------------------------------
+// 26 first names x 26 last names = 676 unique pairs. Index i (< 676) is scattered
+// with a multiplier coprime to 676 (7919 is prime, not 2 or 13), which is a
+// bijection on 0..675, then mapped to a (first, last) pair. Every employee gets a
+// unique name, so sAMAccountName / UPN / CN-per-parent never collide, and the
+// result is identical on every run. Random draws would collide: 150 picks from 676
+// pairs repeats a name almost every time (birthday problem).
+const FIRST_NAMES = ["Alice", "Bob", "Carol", "David", "Eve", "Frank", "Grace", "Henry", "Ivy", "Jack", "Karen", "Leo", "Mia", "Nathan", "Olivia", "Paul", "Quinn", "Rachel", "Sam", "Tina", "Uma", "Victor", "Wendy", "Xander", "Yara", "Zach"];
+const LAST_NAMES = ["Adams", "Brown", "Clark", "Davis", "Evans", "Foster", "Garcia", "Harris", "Irwin", "Jones", "Kim", "Lee", "Miller", "Nelson", "Owen", "Patel", "Reed", "Smith", "Taylor", "Upton", "Vance", "Walsh", "Xu", "Young", "Zhang", "Zimmer"];
+
+const NAME_SPACE = FIRST_NAMES.length * LAST_NAMES.length; // 676
+
+function employeeName(i) {
+  if (i >= NAME_SPACE) throw new Error(`Name pool exhausted at employee ${i}`);
+  const n = (i * 7919) % NAME_SPACE;
+  const f = n % FIRST_NAMES.length;
+  const l = (Math.floor(n / FIRST_NAMES.length) + f) % LAST_NAMES.length;
+  return { first: FIRST_NAMES[f], last: LAST_NAMES[l] };
+}
+
+// cn = OU name (and OU id suffix); display = value of the "department" attribute.
+// Headcounts sum to 150.
+const DEPARTMENTS = [
+  { cn: "Finance", display: "Finance", count: 10 },
+  { cn: "HumanResources", display: "Human Resources", count: 10 },
+  { cn: "IT", display: "IT", count: 12 },
+  { cn: "Sales", display: "Sales", count: 22 },
+  { cn: "CustomerService", display: "Customer Service", count: 18 },
+  { cn: "Warehouse", display: "Warehouse", count: 38 },
+  { cn: "Fleet", display: "Fleet", count: 14 },
+  { cn: "Operations", display: "Operations", count: 26 },
+];
+
 async function main() {
   // ---- Forest / Tree / Domain -------------------------------------------
   await prisma.forest.upsert({
@@ -87,7 +121,7 @@ async function main() {
       dnsName: "novatide.local",
       netbiosName: "NOVATIDE",
       domainSid: DOMAIN_SID,
-      functionalLevel: "Windows2016",
+      functionalLevel: "Windows2016", // highest real level for Server 2016/2019/2022
     },
   });
 
@@ -168,21 +202,11 @@ async function main() {
     domainId: DOMAIN_ID,
     parentId: "ou-novatide",
   });
-  const departments = [
-    "Finance",
-    "HumanResources",
-    "IT",
-    "Sales",
-    "CustomerService",
-    "Warehouse",
-    "Fleet",
-    "Operations",
-  ];
-  for (const dept of departments) {
+  for (const dept of DEPARTMENTS) {
     await upsertObject({
-      id: `ou-${dept.toLowerCase()}`,
+      id: `ou-${dept.cn.toLowerCase()}`,
       objectClass: "ou",
-      cn: dept,
+      cn: dept.cn,
       domainId: DOMAIN_ID,
       parentId: "ou-employees",
     });
@@ -301,6 +325,37 @@ async function main() {
     });
   }
 
+  // ---- 150 employees across 8 departments -------------------------------
+  // RIDs start at 1000 (the first RID available to ordinary objects).
+  // pwdLastSet stays 0 for now (see the built-in accounts note above).
+  let index = 0;
+  let rid = 1000;
+  for (const dept of DEPARTMENTS) {
+    for (let n = 0; n < dept.count; n++) {
+      const { first, last } = employeeName(index++);
+      const sam = `${first}.${last}`.toLowerCase();
+      const cn = `${first} ${last}`;
+      await upsertObject({
+        id: `user-${rid}`,
+        objectSid: makeSid(rid),
+        objectClass: "user",
+        cn,
+        sAMAccountName: sam,
+        userPrincipalName: `${sam}@novatide.local`,
+        displayName: cn,
+        givenName: first,
+        sn: last,
+        mail: `${sam}@novatide.local`,
+        department: dept.display,
+        userAccountControl: 512, // NORMAL_ACCOUNT
+        primaryGroupId: 513,
+        domainId: DOMAIN_ID,
+        parentId: `ou-${dept.cn.toLowerCase()}`,
+      });
+      rid++;
+    }
+  }
+
   // ---- SimState ---------------------------------------------------------
   await prisma.simState.upsert({
     where: { id: 1 },
@@ -313,6 +368,7 @@ async function main() {
     trees: await prisma.tree.count(),
     domains: await prisma.domain.count(),
     objects: await prisma.directoryObject.count(),
+    users: await prisma.directoryObject.count({ where: { objectClass: "user" } }),
     simState: await prisma.simState.count(),
   };
   console.log("Seed complete (idempotent):", counts);

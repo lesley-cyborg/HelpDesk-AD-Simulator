@@ -4,6 +4,7 @@ import { errorsPlugin } from "./plugins/errors.js";
 import { dbPlugin } from "./plugins/db.js";
 import { authPlugin } from "./plugins/auth.js";
 import { clockPlugin } from "./plugins/clock.js";
+import { getTree } from "./modules/directory/service.js";
 
 // Walking skeleton: routes query Prisma directly for now. P1a refactors the
 // directory endpoints into modules/directory (routes -> service -> repository).
@@ -17,7 +18,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(clockPlugin);
 
   app.get("/api/health", async () => ({ status: "ok" }));
-
+  app.get("/api/domain/tree", async () => getTree(app.prisma));
+  
   app.get("/api/domain/root", async () => {
     const domain = await app.prisma.domain.findFirst({
       include: { tree: { include: { forest: true } } },
@@ -39,6 +41,6 @@ export async function buildApp(): Promise<FastifyInstance> {
       tree: domain.tree.name,
     };
   });
-
+  
   return app;
 }
