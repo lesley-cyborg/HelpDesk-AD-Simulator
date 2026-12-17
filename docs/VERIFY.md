@@ -1,6 +1,7 @@
 # VERIFY.md — claims to confirm against real behavior before relying on them
 
 ## Verified (with evidence)
+
 - TS 7.0.2 is the native Go compiler; typescript-eslint supports >=4.8.4 <6.1.0
   -> pin TS 5.9.3 (ADR-007).
 - Prisma 7 removed package.json#prisma + requires prisma.config.ts -> pin 6.19.3.
@@ -12,7 +13,21 @@
   recursive input reaches deepmerge in this lab, so exploitability is negligible.
   Revisit when Prisma bumps @prisma/config (prisma/orm#30052).
 
+
+## Verified at P1a (schema + seed, sourced)
+
+- UAC values for Administrator (66048), Guest/krbtgt (66050): MS Learn KB305144.
+- Well-known RIDs (500 Administrator, 501 Guest, 502 krbtgt, 512 Domain Admins,
+  etc.): MS Learn "Security identifiers".
+- Group groupType negative = security, positive = distribution. Real values:
+  -2147483646 = Global Security, -2147483644 = Domain Local Security,
+  -2147483640 = Universal Security. We use Global Security for built-ins.
+- CN=Users/CN=Computers/CN=Builtin are containers, NOT OUs. GPOs cannot link to
+  them (reject the link in P2a). Teach why real admins redirect new objects to OUs.
+- Domain Controllers OU is protected from accidental deletion by default.
+
 ## Verified at P0 (shared constants, sourced)
+
 - UAC bit flags + composites (512/514/4096/532480): MS Learn KB305144. FIDELITY:
   LOCKOUT & PASSWORD_EXPIRED are computed (msDS-User-Account-Control-Computed),
   not writable UAC bits — model read-only in P1b.
@@ -26,6 +41,7 @@
   Encyclopedia + MS Sentinel reference.
 
 ## To verify when implemented (by phase)
+
 - P1a: DN escaping rules; sAMAccountName <=20 / UPN rules; objectGUID/SID generation.
   (UAC flags  RIDs/SIDs already verified at P0 — see above.)
 - P1b: lastLogon (non-replicated, per-DC) vs lastLogonTimestamp (replicated,

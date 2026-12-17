@@ -1,7 +1,6 @@
-// P0 base schema. SQLite now (Postgres later = provider swap). One shared store;
-// per-DC state + replication metadata arrive P1a/P1b (see comments). IDs are
-// explicit deterministic strings (NO cuid/random) so seeds/tests/scenarios
-// reproduce. Meaningful timestamps come from the virtual clock (P1b), not now().
+// P1a schema: DirectoryObject gets real AD attributes. Single table for all
+// object classes (ADR-004). Attributes that don't apply to a class are NULL.
+// Per-DC state (lastLogon, badPwdCount) lives in DcObjectState (P1b).
 
 generator client {
   provider = "prisma-client-js"
@@ -12,12 +11,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Logical hierarchy: forest -> tree -> domain -> OU (DirectoryObject).
 model Forest {
   id    String @id
   name  String @unique
   trees Tree[]
-  // P1a: FSMO role holders (Schema Master, Domain Naming Master) read-only.
 }
 
 model Tree {
@@ -35,15 +32,16 @@ model Domain {
   dnsName         String            @unique
   netbiosName     String            @unique
   domainSid       String            @unique
-  functionalLevel String            @default("Windows2022")
+  functionalLevel String            @default("Windows2016")
   objects         DirectoryObject[]
-  // P1a: DomainController[] (2 DCs; FSMO/GC flags). P1b: DcObjectState (per-DC
-  // lastLogon/badPwdCount, non-replicated) + replication metadata.
 }
 
-// One table for every object class (mirrors AD's flat ntds.dit) — ADR-004.
-// P0 creates the table; P1a seeds built-ins + objects and adds real attributes
-// (sAMAccountName, userPrincipalName, userAccountControl, pwdLastSet, ...).
+// One table for every object class. objectClass discriminator: "domain", "ou",
+// "container", "user", "computer", "group", "contact", "sharedFolder", "printer",
+// "serviceAccount". Real attributes are nullable; unused = NULL.
+//
+// FILETIME-style columns (pwdLastSet, lockoutTime, ...) are BigInt. Fastify's JSON
+// serializer cannot serialize BigInt: convert to string in the service/DTO layer.
 model DirectoryObject {
   id                  String            @id
   objectGUID          String            @unique
@@ -57,11 +55,60 @@ model DirectoryObject {
   children            DirectoryObject[] @relation("ObjectTree")
   protectFromDeletion Boolean           @default(false)
 
+  // Identity attributes (users, computers, groups)
+  sAMAccountName      String?           @unique
+  userPrincipalName   String?           @unique
+  displayName         String?
+
+  // User/computer attributes
+  userAccountControl  Int               @default(512)
+  pwdLastSet          BigInt            @default(0)
+  accountExpires      BigInt            @default(0)
+  badPwdCount         Int               @default(0)
+  badPasswordTime     BigInt            @default(0)
+  lockoutTime         BigInt            @default(0)
+  lastLogonTimestamp  BigInt            @default(0)
+  primaryGroupId      Int               @default(513)
+  adminCount          Int?
+
+  // User attributes
+  givenName           String?
+  sn                  String?           // surname
+  mail                String?
+  department          String?
+  title               String?
+  manager             String?           // DN
+
+  // Group attributes
+  groupType           Int?              // security vs distribution, scope
+
+  // Shared
+  description         String?
+
+  // Group membership (back-relations for GroupMember)
+  members             GroupMember[]     @relation("GroupMembers")
+  memberOf            GroupMember[]     @relation("MemberOf")
+
+  // CN is unique within its parent (NULL parent = domain root, always distinct in SQLite).
+  @@unique([parentId, cn])
   @@index([domainId])
   @@index([parentId])
+  @@index([objectClass])
 }
 
-// Singleton: the ONE virtual clock offset + ONE seeded RNG seed.
+// Group membership (many-to-many). P2a adds effective membership resolution.
+model GroupMember {
+  id       String          @id
+  groupId  String
+  group    DirectoryObject @relation("GroupMembers", fields: [groupId], references: [id])
+  memberId String
+  member   DirectoryObject @relation("MemberOf", fields: [memberId], references: [id])
+
+  @@unique([groupId, memberId])
+  @@index([groupId])
+  @@index([memberId])
+}
+
 model SimState {
   id            Int @id @default(1)
   clockOffsetMs Int @default(0)

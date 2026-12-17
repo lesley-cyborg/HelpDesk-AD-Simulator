@@ -8,48 +8,30 @@ Current phase: **P0 — Foundation + walking skeleton** (estimate 14 focused h;
 |P0 Foundation|IN PROGRESS — Part 1 of \~10 delivered in chat|
 |P1a–P6|LOCKED (strict order, see docs/PROJECT\_BRIEF.md)|
 
-## Part plan (P0)
+## Part plan (P0 COMPLETE)
 
-1. ✅ delivered: scaffold.ps1, AGENTS.md, copilot-instructions.md, DECISIONS, PROGRESS
-2. ✅ delivered: root configs (package.json, workspace, tsconfig.base, .gitignore, .editorconfig)
-3. ✅ delivered: 4 workspace manifests + eslint.config.js + ADR-007 pins
-4. ✅ delivered: 4 workspace tsconfigs + root .env.example
-5. ✅ delivered: server .env.example, index.html, vite.config.ts, playwright.config.ts, check-structure.mjs
+1. ✅ scaffold.ps1, AGENTS.md, copilot-instructions.md, DECISIONS, PROGRESS
+2. ✅ root configs (package.json, workspace, tsconfig.base, .gitignore, .editorconfig)
+3. ✅ .env.example, eslint.config.js, check-structure.mjs, README, ROADMAP
+4. ✅ PROJECT_BRIEF, FIDELITY, VERIFY, GLOSSARY, phases/p0-foundation.md
+5. ✅ workspace manifests/tsconfigs
+6. ✅ shared constants (UAC, RIDs/SIDs, event IDs, ports)
+7. ✅ core clock  tests (4 passing)
+8. ✅ core RNG  tests (4 passing)
+9. ✅ core DN + tests (6 passing)
+10. ✅ Prisma schema + init migration + idempotent seed + reset/seed scripts
+11a.✅ server config + clock/auth/errors/logging plugins
+11b.✅ app + main + /api/domain/root + /api/health + API test (2 passing)
+12. ✅ web shell + locked nav + domain-root e2e (1 passing)
+**P0 COMPLETE.** All acceptance criteria met.
 
-## Open items
+## Part plan (P1a IN PROGRESS)
 
-Q1–Q3 answered 2026-12-16: greenfield; app name = HelpDesk-AD-Simulator
-(company/domain/persona kept [ASSUMPTION]); ADR-002 approved.
-Full filtered listing verified 2026-12-16: matches locked tree + ADR-002 files delivered so far; no strays. GitHub repo had prior Copilot commits / PR #1; working tree clean Toolchain verified: node 24.16.0, pnpm 11.12.0, TS 5.9.3, ESLint 10.17.0, typescript-eslint 8.76.0, Prisma 6.19.3, Vite 8.4.4, Vitest 5.1.2, React 19.3.1.
-Git verified: origin = lesley-cyborg/HelpDesk-AD-Simulator, main pushed (2959631).
-RESOLVED: tsconfigs saved; lint/build/web-tsc all exit 0; committed 0846baf, pushed to main. Parts 3+4 complete.
-apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
-- DONE: structure acceptance PROVEN (0 -> stray 1 -> 0); 
-  fix committed 2135302 pushed; apps/server/.env.example tracked.
-- SECURITY confirmed: pnpm audit now 1 high (deepmerge-ts, accepted); effect gone.
-  Committed 8341c10 + pushed. GitHub banner lags Dependabot re-scan.
-- Part 6 living docs committed cd4cc59 + pushed. GitHub now reports 1 high
-  (effect alert closed on re-scan; deepmerge-ts accepted risk remains).
-- GIT CLEAN: rebase --quit cleared orphaned state; master deleted (was 7fe5ce4,
-  a superseded subset of main). Single branch: main [origin/main]. Landmine gone.
-- p0-foundation.md reviewed + approved (aligns with brief; save UTF-8 if em-dashes
-  look garbled in editor).
-- Part 7 DONE: PROJECT_BRIEF populated; clock 4/4 pass; build/lint/structure green;
-  committed fcbf4b0. (Vitest 5 fails empty test stubs -> rng.test.ts was empty.)
-- Part 8 DONE: 8/8 core tests green (clock 4 + rng 4); ee9c147 pushed. Core
-  foundation (clock + rng) complete.
-- Part 9 DONE: shared build/lint/structure green; core 8/8; e3ef49d pushed.
-- Part 10 DONE: reset works; committed 33a5295 + pushed. Database layer complete.
-- Part 11a FIX: fastify-plugin was never installed (Part 3 omission) -> 18 TS
-  errors, all cascades. Installed it; plugin source was correct.
-- Part 11b DONE: app + main + /api/domain/root + /api/health + API test committed + pushed.
-- Part 12 FIX: Playwright timeout diagnosed (tsx watch + wrong DB URL). Added
-  `start` script (non-watch), fixed DATABASE_URL to `file:./prisma/dev.db`.
+1. ✅ DN parse/build/escape logic  tests (6 passing)
+2. 🔄 Schema extension + OU hierarchy + built-in containers + built-in accounts/groups
+3. (next) 150 employees seed + API tree view + web UI
 
-## Resume note
+## Phase: P1a Part 2 (schema extension + built-ins seed).
 
-## Phase: P0, Part 5 complete + security/git triage.
-
-Phase: P0 COMPLETE. P1a kickoff (Part 13).
-Last completed: 5991a78 pushed (P0 done); P1a DN module + tests delivered.
-Next: core tests (12 passing) + commit -> P1a Part 2 (seed ~150 employees + built-ins, API tree view).
+Last completed: DN logic proven (6 tests); schema extended with real AD attributes; seed script creates OU hierarchy + built-in containers + built-in accounts/groups.
+Next: migrate dev + seed twice (idempotent) + gates + commit -> P1a Part 3 (150 employees + API tree view + web UI).

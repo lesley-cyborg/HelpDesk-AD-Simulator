@@ -24,3 +24,15 @@ Append every phase; never delete history.
   AD generates random objectGUID/SID; ours come from the seeded RNG (P1a).
 - [SIMPLIFIED] No DB wall-clock defaults (@default(now())); meaningful timestamps
   are set from the virtual clock when introduced (P1b), keeping time deterministic.
+- [SIMPLIFIED] objectGUID generation uses seeded RNG for determinism. Real AD
+  assigns random GUIDs; ours reproduce from the same seed.
+- [SIMPLIFIED] No per-DC state yet (lastLogon, badPwdCount). DcObjectState table
+  arrives P1b; all time-dependent logic reads the virtual clock.
+- [SIMPLIFIED] No replication lag. Until P6, replication is "instant" over one
+  shared store. Schema allows per-DC state + replication metadata later.
+- [ASSUMPTION] Administrator UAC = 66048 (NORMAL_ACCOUNT | DONT_EXPIRE_PASSWORD).
+  Real AD defaults to 512; we set DONT_EXPIRE as a common configured choice.
+- [ASSUMPTION] Guest + krbtgt UAC = 66050 (NORMAL_ACCOUNT | DONT_EXPIRE_PASSWORD |
+  ACCOUNTDISABLE). Both are disabled by default in real AD.
+- [SIMPLIFIED] Group groupType values are negative (security groups) or positive
+  (distribution). Real AD uses bitwise flags; we model the common subset.
