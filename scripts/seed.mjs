@@ -3,7 +3,7 @@
 // Deterministic: fixed IDs + fixed lab domain SID; no Date/random here.
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { dirname, join, isAbsolute, resolve } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const serverDir = join(here, "..", "apps", "server");
@@ -12,7 +12,19 @@ const serverRequire = createRequire(join(serverDir, "package.json"));
 // Load apps/server/.env (DATABASE_URL) and resolve deps from the server package.
 serverRequire("dotenv").config({ path: join(serverDir, ".env") });
 const { PrismaClient } = serverRequire("@prisma/client");
-const prisma = new PrismaClient();
+
+// Same rule as apps/server/src/config/index.ts (resolveSqliteUrl): relative
+// file: URLs in .env are relative to apps/server/. Keep these two in sync.
+function resolveSqliteUrl(url) {
+  if (!url.startsWith("file:")) return url;
+  const p = url.slice("file:".length);
+  if (isAbsolute(p)) return url;
+  return "file:" + resolve(serverDir, p).replace(/\\/g, "/");
+}
+
+const databaseUrl = resolveSqliteUrl(process.env.DATABASE_URL ?? "file:./prisma/dev.db");
+console.log("Seeding:", databaseUrl);
+const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 
 const FOREST_ID = "forest-novatide";
 const TREE_ID = "tree-novatide";

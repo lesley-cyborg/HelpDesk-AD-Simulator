@@ -3,10 +3,9 @@ import fp from "fastify-plugin";
 // Consistent error envelope. Domain errors (added P1a+) map code -> HTTP status.
 export const errorsPlugin = fp(async (app) => {
   app.setErrorHandler((error, request, reply) => {
-    // error is typed as unknown by Fastify for safety; cast to any for pragmatic
-    // property access in this global handler. Domain errors will be typed properly
-    // when we add a BaseError class in P1a.
-    const err = error as any;
+    // error is typed as unknown by Fastify for safety. Narrow to the expected
+    // shape (no-explicit-any compliant) instead of casting to any.
+    const err = error as { statusCode?: number; code?: string; message?: string };
     const status = err.statusCode ?? 500;
     if (status >= 500) request.log.error(error);
     reply.status(status).send({

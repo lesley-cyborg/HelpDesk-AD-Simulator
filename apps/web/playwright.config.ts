@@ -15,7 +15,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: "pnpm --filter @hds/server dev",
+      command: "pnpm --filter @hds/server start",
       url: "http://127.0.0.1:3001/api/health",
       reuseExistingServer: true,
       timeout: 60_000,

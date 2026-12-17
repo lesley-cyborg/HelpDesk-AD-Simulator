@@ -43,13 +43,13 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
 - Part 11a FIX: fastify-plugin was never installed (Part 3 omission) -> 18 TS
   errors, all cascades. Installed it; plugin source was correct.
 - Part 11b DONE: app + main + /api/domain/root + /api/health + API test committed + pushed.
-- Part 12 (FINAL P0): web shell (dark sidebar, INFRASTRUCTURE/KNOWLEDGE locked nav)
-  renders domain root; Playwright e2e test. When committed, P0 acceptance complete.
+- Part 12 FIX: Playwright timeout diagnosed (tsx watch + wrong DB URL). Added
+  `start` script (non-watch), fixed DATABASE_URL to `file:./prisma/dev.db`.
 
 ## Resume note
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 12 (FINAL — web shell + e2e).
-Last completed: 11b committed + pushed; web shell + Playwright e2e delivered.
-Next: dev smoke test + lint/structure + e2e (Playwright browsers installed first) + commit -> P0 complete -> Part 13 = P1a kickoff (DirectoryObject seed + UAC/SID/DN logic).
+Phase: P0, Part 12 (FINAL) — Playwright timeout fix.
+Last completed: Diagnosed tsx watch + wrong DB URL; delivered fix.
+Next: Run e2e (should pass), commit/push -> P0 complete -> Part 13.

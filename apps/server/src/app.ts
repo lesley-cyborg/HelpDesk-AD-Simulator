@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { loggingPlugin } from "./plugins/logging.js";
 import { errorsPlugin } from "./plugins/errors.js";
+import { dbPlugin } from "./plugins/db.js";
 import { authPlugin } from "./plugins/auth.js";
 import { clockPlugin } from "./plugins/clock.js";
 
@@ -11,6 +12,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   await app.register(loggingPlugin);
   await app.register(errorsPlugin);
+  await app.register(dbPlugin); // the ONE PrismaClient; must come before anything that uses app.prisma
   await app.register(authPlugin);
   await app.register(clockPlugin);
 
