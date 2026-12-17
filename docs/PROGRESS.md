@@ -50,6 +50,6 @@ apps/server/.env confirmed (True). Part 5 committed 943e119 + pushed.
 
 ## Phase: P0, Part 5 complete + security/git triage.
 
-Phase: P0, Part 12 (FINAL) — Playwright timeout fix.
-Last completed: Diagnosed tsx watch + wrong DB URL; delivered fix.
-Next: Run e2e (should pass), commit/push -> P0 complete -> Part 13.
+Phase: P0 COMPLETE. P1a kickoff (Part 13).
+Last completed: 5991a78 pushed (P0 done); P1a DN module + tests delivered.
+Next: core tests (12 passing) + commit -> P1a Part 2 (seed ~150 employees + built-ins, API tree view).
