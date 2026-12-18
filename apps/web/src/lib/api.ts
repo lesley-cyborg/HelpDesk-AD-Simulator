@@ -26,3 +26,29 @@ export interface DomainRoot {
   forest: string;
   tree: string;
 }
+
+export interface ObjectDetail {
+  id: string;
+  objectGUID: string;
+  objectClass: string;
+  cn: string;
+  dn: string;
+  objectSid?: string;
+  sAMAccountName?: string;
+  userPrincipalName?: string;
+  displayName?: string;
+  userAccountControl?: number;
+  uacFlags: string[];
+  primaryGroupId?: number;
+  department?: string;
+  title?: string;
+  mail?: string;
+  description?: string;
+  pwdLastSet?: number;
+  accountExpires?: number;
+  protectFromDeletion?: boolean;
+}
+
+export function getDomainObject(id: string): Promise<ObjectDetail> {
+  return apiGet<ObjectDetail>(`/api/domain/objects/${id}`);
+}
