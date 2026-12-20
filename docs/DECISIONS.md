@@ -2,6 +2,29 @@
 
 ## 
 
+## ADR-010 (Accepted 2026-12-20) — P1b identity and replication
+- Lab lockout policy: 5 failures, 30-minute observation window, 30-minute lockout.
+  This is a user-selected training policy, not a claim about a Windows default.
+- `badPwdCount`, `badPasswordTime`, and `lastLogon` are stored per domain controller;
+  lockoutTime and lastLogonTimestamp are shared replicated attributes.
+- Replication is logical over one SQLite store. Per-attribute metadata records
+  version, originating virtual time, originating DC, and value; conflict selection
+  is deterministic.
+- Logon simulations accept a boolean credential outcome and never store a password.
+- New object GUID streams use SimState's persisted counter so restarting the app
+  does not restart at a previously-used seeded GUID.
+
+## ADR-009 (Accepted 2026-12-20) — P1a directory mutations
+- Directory mutations use the same one-table DirectoryObject model (ADR-004).
+- Rename and move are explicit PATCH operations on CN and parentId.
+- Deletion is soft: isDeleted + deletedAt + lastKnownDn; deleted rows remain in
+  SQLite and are omitted from tree/object-detail responses.
+- Protected objects and non-empty OUs are guarded against deletion.
+- Domain roots cannot be renamed or moved; objects cannot be moved across domains.
+- Object identity remains deterministic: objectGUID is seeded-RNG-derived with
+  RFC 4122 UUIDv4 version/variant bits, and account-like objectSIDs use the domain
+  SID plus the next available RID.
+
 ## ADR-008 (Accepted 2026-12-16) — transitive Prisma advisories triage
 pnpm audit: 2 high, both via @prisma/config (Prisma 6.19.3, config-time only).
 - effect <=3.22.0 (GHSA-7589-6fvf-x4pw, ReDoS): override ^3.22.1 in

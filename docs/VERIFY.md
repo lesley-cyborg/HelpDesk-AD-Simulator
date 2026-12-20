@@ -25,6 +25,18 @@
 - CN=Users/CN=Computers/CN=Builtin are containers, NOT OUs. GPOs cannot link to
   them (reject the link in P2a). Teach why real admins redirect new objects to OUs.
 - Domain Controllers OU is protected from accidental deletion by default.
+- P1a: DN escaping/building, sAMAccountName format, UPN format, objectGUID/SID
+  generation, and protected Domain Controllers OU behavior are covered by tests.
+  Tombstone retention behavior remains a lab simplification; confirm real deletion
+  and restore semantics when P1b+ adds lifecycle work.
+- Non-replicated `badPwdCount` and `lastLogon` are stored per DC
+  (Microsoft Learn, https://learn.microsoft.com/en-us/windows/win32/ad/attributes).
+- Bad-password maintenance compares the prior badPasswordTime to the effective
+  observation window, resets to one when outside the window, and applies the
+  threshold to lockoutTime ([MS-SAMR] account lockout state maintenance,
+  https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-samr/11b31f55-f447-4a63-bbf7-be4c4853c23e).
+- The simulator's 5/30/30 policy and immediate lastLogonTimestamp replication
+  are explicit lab simplifications, not imported Windows default settings.
 
 ## Verified at P0 (shared constants, sourced)
 
@@ -44,8 +56,6 @@
 
 - P1a: DN escaping rules; sAMAccountName <=20 / UPN rules; objectGUID/SID generation.
   (UAC flags  RIDs/SIDs already verified at P0 — see above.)
-- P1b: lastLogon (non-replicated, per-DC) vs lastLogonTimestamp (replicated,
-  ~14-day granularity); badPwdCount/lockout semantics; replication metadata.
 - P2a: GPO processing order (LSDOU: Local, Site, Domain, OU), enforcement/blocking,
   security filtering; PSO precedence.
 - P3a: ITIL incident vs request vs problem; SLA pause-on-hold semantics.

@@ -24,6 +24,11 @@ export interface ClockOptions {
   offsetMs?: number;
 }
 
+export function epochMsToIso(epochMs: number): string {
+  if (!Number.isFinite(epochMs)) throw new Error("epochMs must be finite");
+  return new Date(epochMs).toISOString();
+}
+
 export function createClock(opts: ClockOptions): Clock {
   const base = Date.parse(opts.startUtc);
   if (Number.isNaN(base)) {

@@ -1,0 +1,335 @@
+import type { PrismaClient } from "@prisma/client";
+import { SECURITY_EVENT, UAC } from "@hds/shared";
+import { isLockedOut, normalizeExpiredLockout, recordFailedAttempt } from "@hds/core/lockout";
+import { resolveReplicationConflict, type ReplicationValue } from "@hds/core/replication";
+import { epochMsToIso, type Clock } from "@hds/core/clock";
+import { recordAuditEvent } from "../audit/service.js";
+
+const FILETIME_EPOCH_OFFSET = 116_444_736_000_000_000n;
+const FILETIME_TICKS_PER_MS = 10_000n;
+
+export const LAB_LOCKOUT_POLICY = {
+  threshold: 5,
+  observationWindowMs: 30 * 60 * 1000,
+  durationMs: 30 * 60 * 1000,
+} as const;
+
+function toFileTime(epochMs: number): bigint {
+  return BigInt(Math.trunc(epochMs)) * FILETIME_TICKS_PER_MS + FILETIME_EPOCH_OFFSET;
+}
+
+function fromFileTime(fileTime: bigint): number | null {
+  if (fileTime === 0n) return null;
+  return Number((fileTime - FILETIME_EPOCH_OFFSET) / FILETIME_TICKS_PER_MS);
+}
+
+function notFound(code: string, message: string): Error {
+  return Object.assign(new Error(message), { statusCode: 404, code });
+}
+
+export async function listDomainControllers(prisma: PrismaClient) {
+  return prisma.domainController.findMany({
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+}
+
+export async function listIdentityAccounts(prisma: PrismaClient) {
+  const domain = await prisma.domain.findFirst();
+  if (!domain) throw notFound("NOT_SEEDED", "Domain not seeded");
+  return prisma.directoryObject.findMany({
+    where: {
+      domainId: domain.id,
+      isDeleted: false,
+      objectClass: { in: ["user", "computer", "serviceAccount"] },
+    },
+    orderBy: [{ displayName: "asc" }, { cn: "asc" }],
+    select: { id: true, cn: true, displayName: true, sAMAccountName: true },
+  });
+}
+
+async function writeReplicatedLastLogon(
+  prisma: PrismaClient,
+  accountId: string,
+  dcId: string,
+  nowMs: number,
+): Promise<void> {
+  const attributeName = "lastLogonTimestamp";
+  const existing = await prisma.replicationMetadata.findMany({
+    where: { directoryObjectId: accountId, attributeName },
+  });
+  const version = existing.reduce((max, change) => Math.max(max, change.version), 0) + 1;
+  const value = toFileTime(nowMs).toString();
+  const candidates: ReplicationValue<string>[] = existing.map((change) => ({
+    value: change.value,
+    version: change.version,
+    originatingTimeMs: fromFileTime(change.originatingTime) ?? 0,
+    originatingDcId: change.originatingDcId,
+  }));
+  candidates.push({ value, version, originatingTimeMs: nowMs, originatingDcId: dcId });
+  const winner = resolveReplicationConflict(candidates);
+  if (!winner) throw new Error("Cannot resolve an empty replication set");
+
+  await prisma.replicationMetadata.create({
+    data: {
+      directoryObjectId: accountId,
+      attributeName,
+      version,
+      originatingTime: toFileTime(nowMs),
+      originatingDcId: dcId,
+      value,
+    },
+  });
+  await prisma.directoryObject.update({
+    where: { id: accountId },
+    data: { lastLogonTimestamp: BigInt(winner.value) },
+  });
+}
+
+export async function attemptLogon(
+  prisma: PrismaClient,
+  clock: Clock,
+  input: { accountId: string; domainControllerId: string; credentialValid: boolean },
+  actor: string,
+) {
+  const account = await prisma.directoryObject.findUnique({ where: { id: input.accountId } });
+  if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
+    throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
+  }
+  const dc = await prisma.domainController.findUnique({ where: { id: input.domainControllerId } });
+  if (!dc || dc.domainId !== account.domainId) {
+    throw notFound("DOMAIN_CONTROLLER_NOT_FOUND", "Domain controller not found for this account");
+  }
+
+  let state = await prisma.dcObjectState.findUnique({
+    where: {
+      directoryObjectId_domainControllerId: {
+        directoryObjectId: account.id,
+        domainControllerId: dc.id,
+      },
+    },
+  });
+  if (!state) {
+    state = await prisma.dcObjectState.create({
+      data: { directoryObjectId: account.id, domainControllerId: dc.id },
+    });
+  }
+
+  const nowMs = clock.now();
+  let lockoutTimeMs = fromFileTime(account.lockoutTime);
+  const lockState = normalizeExpiredLockout(
+    {
+      badPwdCount: state.badPwdCount,
+      badPasswordTimeMs: fromFileTime(state.badPasswordTime),
+      lockoutTimeMs,
+    },
+    nowMs,
+    LAB_LOCKOUT_POLICY,
+  );
+  if (lockoutTimeMs !== null && lockState.lockoutTimeMs === null) {
+    await prisma.directoryObject.update({
+      where: { id: account.id },
+      data: { lockoutTime: 0n },
+    });
+    await prisma.dcObjectState.updateMany({
+      where: { directoryObjectId: account.id },
+      data: { badPwdCount: 0, badPasswordTime: 0n },
+    });
+    state = { ...state, badPwdCount: 0, badPasswordTime: 0n };
+    lockoutTimeMs = null;
+  }
+
+  const disabled = (account.userAccountControl & UAC.ACCOUNTDISABLE) !== 0;
+  if (lockoutTimeMs !== null && isLockedOut(lockState, nowMs, LAB_LOCKOUT_POLICY)) {
+    await recordAuditEvent(prisma, {
+      eventId: SECURITY_EVENT.LOGON_FAILURE,
+      occurredAt: clock.nowIso(),
+      actor,
+      targetId: account.id,
+      domainControllerId: dc.id,
+      outcome: "locked",
+    });
+    return {
+      accountId: account.id,
+      domainControllerId: dc.id,
+      succeeded: false,
+      lockedOut: true,
+      lockedUntil: epochMsToIso(lockoutTimeMs + LAB_LOCKOUT_POLICY.durationMs),
+      badPwdCount: state.badPwdCount,
+    };
+  }
+
+  if (disabled) {
+    await recordAuditEvent(prisma, {
+      eventId: SECURITY_EVENT.LOGON_FAILURE,
+      occurredAt: clock.nowIso(),
+      actor,
+      targetId: account.id,
+      domainControllerId: dc.id,
+      outcome: "disabled",
+    });
+    return {
+      accountId: account.id,
+      domainControllerId: dc.id,
+      succeeded: false,
+      lockedOut: false,
+      lockedUntil: null,
+      badPwdCount: state.badPwdCount,
+    };
+  }
+
+  if (!input.credentialValid) {
+    const badPasswordTimeMs = fromFileTime(state.badPasswordTime);
+    const outsideObservationWindow =
+      badPasswordTimeMs === null ||
+      nowMs - badPasswordTimeMs > LAB_LOCKOUT_POLICY.observationWindowMs;
+    if (outsideObservationWindow && state.badPwdCount > 0) {
+      await prisma.dcObjectState.updateMany({
+        where: {
+          directoryObjectId: account.id,
+          domainControllerId: dc.id,
+          badPwdCount: state.badPwdCount,
+          badPasswordTime: state.badPasswordTime,
+        },
+        data: { badPwdCount: 0, badPasswordTime: 0n },
+      });
+    }
+
+    const updatedState = await prisma.dcObjectState.update({
+      where: {
+        directoryObjectId_domainControllerId: {
+          directoryObjectId: account.id,
+          domainControllerId: dc.id,
+        },
+      },
+      data: {
+        badPwdCount: { increment: 1 },
+        badPasswordTime: toFileTime(nowMs),
+      },
+    });
+    const result = recordFailedAttempt(
+      {
+        badPwdCount: updatedState.badPwdCount - 1,
+        badPasswordTimeMs: nowMs,
+        lockoutTimeMs,
+      },
+      nowMs,
+      LAB_LOCKOUT_POLICY,
+    );
+    let lockoutEventCreated = false;
+    if (result.lockedOut) {
+      const lockoutUpdate = await prisma.directoryObject.updateMany({
+        where: { id: account.id, lockoutTime: 0n },
+        data: { lockoutTime: toFileTime(nowMs) },
+      });
+      lockoutEventCreated = lockoutUpdate.count > 0;
+    }
+
+    await recordAuditEvent(prisma, {
+      eventId: SECURITY_EVENT.LOGON_FAILURE,
+      occurredAt: clock.nowIso(),
+      actor,
+      targetId: account.id,
+      domainControllerId: dc.id,
+      outcome: result.lockedOut ? "locked" : "invalid-credential",
+    });
+    if (lockoutEventCreated) {
+      await recordAuditEvent(prisma, {
+        eventId: SECURITY_EVENT.USER_LOCKED_OUT,
+        occurredAt: clock.nowIso(),
+        actor,
+        targetId: account.id,
+        domainControllerId: dc.id,
+        outcome: "locked",
+      });
+    }
+
+    return {
+      accountId: account.id,
+      domainControllerId: dc.id,
+      succeeded: false,
+      lockedOut: result.lockedOut,
+      lockedUntil: result.lockedUntilMs === null ? null : epochMsToIso(result.lockedUntilMs),
+      badPwdCount: result.state.badPwdCount,
+    };
+  }
+
+  await prisma.dcObjectState.update({
+    where: {
+      directoryObjectId_domainControllerId: {
+        directoryObjectId: account.id,
+        domainControllerId: dc.id,
+      },
+    },
+    data: { lastLogon: toFileTime(nowMs) },
+  });
+  await writeReplicatedLastLogon(prisma, account.id, dc.id, nowMs);
+  await recordAuditEvent(prisma, {
+    eventId: SECURITY_EVENT.LOGON_SUCCESS,
+    occurredAt: clock.nowIso(),
+    actor,
+    targetId: account.id,
+    domainControllerId: dc.id,
+    outcome: "success",
+  });
+
+  return {
+    accountId: account.id,
+    domainControllerId: dc.id,
+    succeeded: true,
+    lockedOut: false,
+    lockedUntil: null,
+    badPwdCount: state.badPwdCount,
+    lastLogon: clock.nowIso(),
+  };
+}
+
+export async function getAccountDcState(prisma: PrismaClient, clock: Clock, accountId: string) {
+  const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
+  if (!account || account.isDeleted) throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
+  const controllers = await listDomainControllers(prisma);
+  const nowMs = clock.now();
+  const lockoutTimeMs = fromFileTime(account.lockoutTime);
+  const lockedOut =
+    lockoutTimeMs !== null &&
+    isLockedOut(
+      { badPwdCount: 0, badPasswordTimeMs: null, lockoutTimeMs },
+      nowMs,
+      LAB_LOCKOUT_POLICY,
+    );
+
+  const states = await prisma.dcObjectState.findMany({
+    where: { directoryObjectId: account.id },
+    include: { domainController: { select: { id: true, name: true } } },
+    orderBy: { domainController: { name: "asc" } },
+  });
+  return {
+    accountId: account.id,
+    cn: account.cn,
+    displayName: account.displayName,
+    lockedOut,
+    lockedUntil: lockedOut && lockoutTimeMs !== null
+      ? epochMsToIso(lockoutTimeMs + LAB_LOCKOUT_POLICY.durationMs)
+      : null,
+    controllers: controllers.map((dc) => {
+      const state = states.find((candidate) => candidate.domainControllerId === dc.id);
+      return {
+        id: dc.id,
+        name: dc.name,
+        badPwdCount: state?.badPwdCount ?? 0,
+        lastLogon: state && fromFileTime(state.lastLogon) !== null
+          ? epochMsToIso(fromFileTime(state.lastLogon)!)
+          : null,
+      };
+    }),
+  };
+}
+
+export async function listReplicationMetadata(prisma: PrismaClient, accountId?: string) {
+  return prisma.replicationMetadata.findMany({
+    where: accountId ? { directoryObjectId: accountId } : undefined,
+    orderBy: [{ directoryObjectId: "asc" }, { attributeName: "asc" }, { version: "desc" }],
+    include: { domainController: { select: { name: true } } },
+    take: 500,
+  });
+}

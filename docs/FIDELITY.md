@@ -27,13 +27,39 @@ Append every phase; never delete history.
   are set from the virtual clock when introduced (P1b), keeping time deterministic.
 - [SIMPLIFIED] objectGUID generation uses seeded RNG for determinism. Real AD
   assigns random GUIDs; ours reproduce from the same seed.
-- [SIMPLIFIED] No per-DC state yet (lastLogon, badPwdCount). DcObjectState table
-  arrives P1b; all time-dependent logic reads the virtual clock.
-- [SIMPLIFIED] No replication lag. Until P6, replication is "instant" over one
-  shared store. Schema allows per-DC state + replication metadata later.
+- [SIMPLIFIED] P1b stores lastLogon and badPwdCount per DC; lockoutTime and
+  lastLogonTimestamp use one shared store.
+- [SIMPLIFIED] No physical replication or replication lag. Changes are visible
+  immediately across both simulated DCs. P1b records logical attribute metadata,
+  but does not model network replication queues or USNs.
 - [ASSUMPTION] Administrator UAC = 66048 (NORMAL_ACCOUNT | DONT_EXPIRE_PASSWORD).
   Real AD defaults to 512; we set DONT_EXPIRE as a common configured choice.
 - [ASSUMPTION] Guest + krbtgt UAC = 66050 (NORMAL_ACCOUNT | DONT_EXPIRE_PASSWORD |
   ACCOUNTDISABLE). Both are disabled by default in real AD.
 - [SIMPLIFIED] Group groupType values are negative (security groups) or positive
   (distribution). Real AD uses bitwise flags; we model the common subset.
+
+## P1a — Directory Service Foundation
+
+- [SIMPLIFIED] Deletion is represented by `isDeleted`, `deletedAt`, and `lastKnownDn`
+  fields; the API exposes tombstones. Real AD uses deleted-object state and a
+  tombstone lifetime, while our lab keeps the deleted row indefinitely.
+- [ASSUMPTION] Protected objects reject deletion with HTTP 409, and objects with
+  active children reject deletion. Domain Controllers OU is seeded protected.
+- [SIMPLIFIED] New object GUIDs and SIDs use the seeded RNG and next available
+  domain RID; real AD generates these according to its own identity algorithms.
+
+## P1b — Identity, Lockout, Audit, and Per-DC State
+
+- [SIMPLIFIED] The training lockout policy is 5 failures in a 30-minute
+  observation window, followed by a 30-minute lockout. These are configurable
+  phase inputs selected by the user, not Windows defaults.
+- [SIMPLIFIED] Bad-password counters are local to the DC receiving each attempt.
+  The shared lockoutTime makes a lockout immediately visible through both DCs.
+- [SIMPLIFIED] Successful logons immediately update lastLogonTimestamp and create
+  logical replication metadata; real AD applies its own update frequency and
+  replication behavior.
+- [SIMPLIFIED] Logon API requests supply a valid/invalid outcome, not a password.
+  No credential is stored or checked.
+- [SIMPLIFIED] Audit records imitate selected Windows event IDs and are simulator
+  records, not native Windows Security logs.

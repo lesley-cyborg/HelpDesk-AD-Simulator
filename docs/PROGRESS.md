@@ -1,12 +1,13 @@
 # PROGRESS.md
 
-**P1a — Directory Service Foundation** (locked) (estimate 14 focused h;
-150% stop at 21 h; actual so far: 0 h logged — user logs focused time here).
+**Current phase: P1b — Identity, Lockout, Audit, and Per-DC State (COMPLETE).**
 
 |Phase|Status|
 |-|-|
-|P0 Foundation|IN PROGRESS — Part 1 of \~10 delivered in chat|
-|P1a–P6|LOCKED (strict order, see docs/PROJECT\_BRIEF.md)|
+|P0 Foundation|COMPLETE|
+|P1a Directory Service Foundation|COMPLETE|
+|P1b Identity, Lockout, Audit, and Replication|COMPLETE|
+|P2a–P6|LOCKED (strict order, see docs/PROJECT\_BRIEF.md)|
 
 ### Phase P0 — Foundation ✅
 - Locked repo structure (check-structure.mjs)
@@ -24,16 +25,24 @@
 ### Phase P1a — Directory Service Foundation (locked)
 
 1. ✅ DN parse/build/escape logic  tests (6 passing)
-2. 🔄 Schema extension + OU hierarchy + built-in containers + built-in accounts/groups
-3. (next) 150 employees seed + API tree view + web UI
+2. ✅ Schema extension + OU hierarchy + built-in containers + built-in accounts/groups
+3. ✅ 150 employees seed + API tree view + interactive object detail UI
+4. ✅ Create, rename, move, soft-delete, protected deletion, and tombstone API
 
 - P1a Part 1 DONE: migration applied, seed proven idempotent (41 objects); committed f8578d1 + pushed.
 - P1a Part 2 DONE: 150 employees seed + /api/domain/tree endpoint + web tree view; committed b23b332 + pushed.
-- P1a Part 3: Interactive tree + object detail view (DN, SID, GUID, UAC flags)
+- P1a Part 3 DONE: interactive tree + object detail view (DN, SID, GUID, UAC flags).
+- P1a Part 4 DONE: object-detail API; create/rename/move/soft-delete; protected OU rule; tombstones; core DN builder used for domain/root DNs.
+- P1a COMPLETE: 23 core tests + 9 server API tests pass; lint/build/structure pass;
+  2 Playwright tests pass.
+- P1b DONE: seeded NVT-DC01/02 + per-DC bad-password/last-logon state; 5/30/30
+  lockout flow; simulated audit trail; lastLogonTimestamp metadata; UI for state,
+  audit, and replication history.
+- P1b COMPLETE: 29 core tests + 12 server API tests + 3 Playwright tests pass;
+  lint/build/structure pass; seed idempotency verified.
 
 ## Resume note
 
-Phase: P0 COMPLETE ✅
-Phase: P1a Part 3 (interactive tree + object detail) — UI merged.
-Last completed: b23b332 (191 objects); App.tsx merged (selection + detail panel; QueryClientProvider + locked nav + DomainRootCard kept); e2e hardened + navigation test added.
-Next: web tsc + lint + structure + e2e (2 passing) + commit -> Part 4 (object-detail API test; create/rename/move/delete, protected OU, tombstones; fix server buildDn domain-root to DC=novatide,DC=local).
+Phase: P1b COMPLETE ✅
+Last completed: Two-DC identity/lockout simulation, audit events, per-DC state, and logical replication metadata.
+Next: STOP. Await go before P2a.

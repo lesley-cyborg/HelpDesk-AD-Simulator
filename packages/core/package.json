@@ -5,7 +5,10 @@
   "type": "module",
   "exports": {
     "./clock": "./src/clock/index.ts",
-    "./rng": "./src/rng/index.ts"
+    "./rng": "./src/rng/index.ts",
+    "./dn": "./src/dn/index.ts",
+    "./lockout": "./src/lockout/index.ts",
+    "./replication": "./src/replication/index.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

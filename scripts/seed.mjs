@@ -356,6 +356,45 @@ async function main() {
     }
   }
 
+  // ---- Domain controllers + per-DC account state -----------------------
+  const domainControllers = [
+    { id: "dc-nvt-dc01", name: "NVT-DC01" },
+    { id: "dc-nvt-dc02", name: "NVT-DC02" },
+  ];
+  for (const dc of domainControllers) {
+    await prisma.domainController.upsert({
+      where: { id: dc.id },
+      update: { name: dc.name, domainId: DOMAIN_ID },
+      create: { ...dc, domainId: DOMAIN_ID },
+    });
+  }
+
+  const accountObjects = await prisma.directoryObject.findMany({
+    where: {
+      domainId: DOMAIN_ID,
+      isDeleted: false,
+      objectClass: { in: ["user", "computer", "serviceAccount"] },
+    },
+    select: { id: true },
+  });
+  for (const object of accountObjects) {
+    for (const dc of domainControllers) {
+      await prisma.dcObjectState.upsert({
+        where: {
+          directoryObjectId_domainControllerId: {
+            directoryObjectId: object.id,
+            domainControllerId: dc.id,
+          },
+        },
+        update: {},
+        create: {
+          directoryObjectId: object.id,
+          domainControllerId: dc.id,
+        },
+      });
+    }
+  }
+
   // ---- SimState ---------------------------------------------------------
   await prisma.simState.upsert({
     where: { id: 1 },
@@ -369,6 +408,8 @@ async function main() {
     domains: await prisma.domain.count(),
     objects: await prisma.directoryObject.count(),
     users: await prisma.directoryObject.count({ where: { objectClass: "user" } }),
+    domainControllers: await prisma.domainController.count(),
+    dcObjectStates: await prisma.dcObjectState.count(),
     simState: await prisma.simState.count(),
   };
   console.log("Seed complete (idempotent):", counts);

@@ -26,14 +26,15 @@ model Tree {
 }
 
 model Domain {
-  id              String            @id
-  treeId          String
-  tree            Tree              @relation(fields: [treeId], references: [id])
-  dnsName         String            @unique
-  netbiosName     String            @unique
-  domainSid       String            @unique
-  functionalLevel String            @default("Windows2016")
-  objects         DirectoryObject[]
+  id                String             @id
+  treeId            String
+  tree              Tree               @relation(fields: [treeId], references: [id])
+  dnsName           String             @unique
+  netbiosName       String             @unique
+  domainSid         String             @unique
+  functionalLevel   String             @default("Windows2016")
+  objects           DirectoryObject[]
+  domainControllers DomainController[]
 }
 
 // One table for every object class. objectClass discriminator: "domain", "ou",
@@ -54,46 +55,107 @@ model DirectoryObject {
   parent              DirectoryObject?  @relation("ObjectTree", fields: [parentId], references: [id])
   children            DirectoryObject[] @relation("ObjectTree")
   protectFromDeletion Boolean           @default(false)
+  isDeleted           Boolean           @default(false)
+  deletedAt           DateTime?
+  lastKnownDn         String?
 
   // Identity attributes (users, computers, groups)
-  sAMAccountName      String?           @unique
-  userPrincipalName   String?           @unique
-  displayName         String?
+  sAMAccountName    String? @unique
+  userPrincipalName String? @unique
+  displayName       String?
 
   // User/computer attributes
-  userAccountControl  Int               @default(512)
-  pwdLastSet          BigInt            @default(0)
-  accountExpires      BigInt            @default(0)
-  badPwdCount         Int               @default(0)
-  badPasswordTime     BigInt            @default(0)
-  lockoutTime         BigInt            @default(0)
-  lastLogonTimestamp  BigInt            @default(0)
-  primaryGroupId      Int               @default(513)
-  adminCount          Int?
+  userAccountControl Int    @default(512)
+  pwdLastSet         BigInt @default(0)
+  accountExpires     BigInt @default(0)
+  lockoutTime        BigInt @default(0)
+  lastLogonTimestamp BigInt @default(0)
+  primaryGroupId     Int    @default(513)
+  adminCount         Int?
 
   // User attributes
-  givenName           String?
-  sn                  String?           // surname
-  mail                String?
-  department          String?
-  title               String?
-  manager             String?           // DN
+  givenName  String?
+  sn         String? // surname
+  mail       String?
+  department String?
+  title      String?
+  manager    String? // DN
 
   // Group attributes
-  groupType           Int?              // security vs distribution, scope
+  groupType Int? // security vs distribution, scope
 
   // Shared
-  description         String?
+  description String?
 
   // Group membership (back-relations for GroupMember)
-  members             GroupMember[]     @relation("GroupMembers")
-  memberOf            GroupMember[]     @relation("MemberOf")
+  members             GroupMember[]         @relation("GroupMembers")
+  memberOf            GroupMember[]         @relation("MemberOf")
+  dcStates            DcObjectState[]
+  auditEvents         AuditEvent[]          @relation("AuditTarget")
+  replicationMetadata ReplicationMetadata[]
 
   // CN is unique within its parent (NULL parent = domain root, always distinct in SQLite).
   @@unique([parentId, cn])
   @@index([domainId])
   @@index([parentId])
   @@index([objectClass])
+}
+
+model DomainController {
+  id                 String                @id
+  name               String                @unique
+  domainId           String
+  domain             Domain                @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  objectStates       DcObjectState[]
+  auditEvents        AuditEvent[]
+  replicationChanges ReplicationMetadata[]
+
+  @@index([domainId])
+}
+
+model DcObjectState {
+  directoryObjectId  String
+  domainControllerId String
+  badPwdCount        Int              @default(0)
+  badPasswordTime    BigInt           @default(0)
+  lastLogon          BigInt           @default(0)
+  object             DirectoryObject  @relation(fields: [directoryObjectId], references: [id], onDelete: Cascade)
+  domainController   DomainController @relation(fields: [domainControllerId], references: [id], onDelete: Cascade)
+
+  @@id([directoryObjectId, domainControllerId])
+  @@index([domainControllerId])
+}
+
+model AuditEvent {
+  id                 Int               @id @default(autoincrement())
+  eventId            Int
+  occurredAt         DateTime
+  actor              String
+  targetId           String?
+  domainControllerId String?
+  outcome            String
+  details            String            @default("{}")
+  target             DirectoryObject?  @relation("AuditTarget", fields: [targetId], references: [id], onDelete: SetNull)
+  domainController   DomainController? @relation(fields: [domainControllerId], references: [id], onDelete: SetNull)
+
+  @@index([eventId])
+  @@index([occurredAt])
+  @@index([targetId])
+}
+
+model ReplicationMetadata {
+  id                Int              @id @default(autoincrement())
+  directoryObjectId String
+  attributeName     String
+  version           Int
+  originatingTime   BigInt
+  originatingDcId   String
+  value             String
+  object            DirectoryObject  @relation(fields: [directoryObjectId], references: [id], onDelete: Cascade)
+  domainController  DomainController @relation(fields: [originatingDcId], references: [id], onDelete: Cascade)
+
+  @@unique([directoryObjectId, attributeName, version])
+  @@index([directoryObjectId, attributeName])
 }
 
 // Group membership (many-to-many). P2a adds effective membership resolution.
@@ -113,4 +175,5 @@ model SimState {
   id            Int @id @default(1)
   clockOffsetMs Int @default(0)
   rngSeed       Int @default(42)
+  rngCounter    Int @default(0)
 }

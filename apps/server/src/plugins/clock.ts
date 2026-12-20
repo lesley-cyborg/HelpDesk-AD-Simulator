@@ -3,6 +3,8 @@ import { createClock, type Clock } from "@hds/core/clock";
 import { createRng, type Rng } from "@hds/core/rng";
 import { loadConfig } from "../config/index.js";
 
+export const MAX_PERSISTED_CLOCK_OFFSET_MS = 2_147_483_647;
+
 declare module "fastify" {
   interface FastifyInstance {
     clock: Clock;
@@ -28,13 +30,33 @@ export const clockPlugin = fp(
 
     app.decorate("clock", clock);
     app.decorate("rng", rng);
-    app.decorate("fastForward", async (ms: number) => {
-      clock.advance(ms);
-      await prisma.simState.upsert({
-        where: { id: 1 },
-        update: { clockOffsetMs: clock.offsetMs() },
-        create: { id: 1, clockOffsetMs: clock.offsetMs(), rngSeed: config.simRngSeed },
+    let fastForwardQueue: Promise<void> = Promise.resolve();
+    app.decorate("fastForward", (ms: number) => {
+      const operation = fastForwardQueue.then(async () => {
+        const currentOffset = clock.offsetMs();
+        if (
+          !Number.isSafeInteger(ms) ||
+          ms < 0 ||
+          ms > MAX_PERSISTED_CLOCK_OFFSET_MS - currentOffset
+        ) {
+          throw Object.assign(
+            new Error("Fast-forward exceeds the supported persisted clock offset"),
+            { statusCode: 400, code: "INVALID_FAST_FORWARD" },
+          );
+        }
+        const nextOffset = currentOffset + ms;
+        await prisma.simState.upsert({
+          where: { id: 1 },
+          update: { clockOffsetMs: nextOffset },
+          create: { id: 1, clockOffsetMs: nextOffset, rngSeed: config.simRngSeed },
+        });
+        clock.advance(ms);
       });
+      fastForwardQueue = operation.then(
+        () => undefined,
+        () => undefined,
+      );
+      return operation;
     });
   },
   { name: "clock", dependencies: ["db"] },

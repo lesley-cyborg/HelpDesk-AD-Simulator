@@ -21,5 +21,7 @@ describe("SID/RID/GUID", () => {
     const b = generateGuid(createRng({ seed: 42 }));
     expect(a).toBe(b);
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(a[14]).toBe("4");
+    expect(["8", "9", "a", "b"]).toContain(a[19]);
   });
 });

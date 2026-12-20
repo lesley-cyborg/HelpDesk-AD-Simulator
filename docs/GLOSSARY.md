@@ -17,3 +17,20 @@
   it so we can fast-forward and keep tests deterministic.
 - Seeded RNG: the single deterministic random source (seed 42) for reproducible data.
 - Workspace (pnpm): one package in the monorepo (shared, core, server, web).
+
+## P1a
+- Protected from accidental deletion: a guard that blocks deletion of a directory
+  object until the protection is cleared.
+- Tombstone: a retained record of a deleted directory object, including its prior
+  DN and deletion time. This lab keeps tombstones visible indefinitely.
+
+## P1b
+- Domain controller (DC): a server that handles directory authentication and
+  stores directory data. This lab simulates NVT-DC01 and NVT-DC02.
+- badPwdCount: the count of recent invalid password attempts observed by one DC.
+- Lockout policy: the threshold, observation window, and duration controlling
+  when the simulator marks an account locked.
+- Audit event: a simulator record corresponding to a selected Windows Security
+  event ID; it is not a native Windows event log.
+- Replication metadata: the simulator's record of an attribute version, its
+  originating DC/time, and its value.

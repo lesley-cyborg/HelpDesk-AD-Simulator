@@ -1,7 +1,7 @@
 import React from "react";
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryClient } from "../lib/query.js";
-import { apiGet, getDomainObject, type DomainRoot, type ObjectDetail } from "../lib/api.js";
+import { apiGet, apiPost, getDomainObject, type DomainRoot, type ObjectDetail } from "../lib/api.js";
 
 // Locked nav per the brief: future items show their unlock phase, never dead links.
 const NAV_SECTIONS = [
@@ -10,7 +10,7 @@ const NAV_SECTIONS = [
     items: [
       { label: "Domain root", enabled: true, phase: null },
       { label: "Users & Computers", enabled: false, phase: "P1a" },
-      { label: "Identity & Lockout", enabled: false, phase: "P1b" },
+      { label: "Identity & Lockout", enabled: true, phase: null },
       { label: "Groups & Nesting", enabled: false, phase: "P2a" },
       { label: "Group Policy", enabled: false, phase: "P2a" },
       { label: "Delegation & Tiering", enabled: false, phase: "P2b" },
@@ -281,8 +281,8 @@ function Sidebar({ selectedId, onSelect }: { selectedId: string | null; onSelect
                 <li key={it.label}>
                   <button
                     type="button"
-                    data-testid="nav-domain-root"
-                    onClick={() => onSelect(null)}
+                    data-testid={it.label === "Identity & Lockout" ? "nav-identity-lockout" : "nav-domain-root"}
+                    onClick={() => onSelect(it.label === "Identity & Lockout" ? "identity-lockout" : null)}
                     className="w-full rounded px-2 py-1 text-left text-slate-100 hover:bg-slate-800"
                   >
                     {it.label}
@@ -307,15 +307,238 @@ function Sidebar({ selectedId, onSelect }: { selectedId: string | null; onSelect
   );
 }
 
+interface IdentityAccount {
+  id: string;
+  cn: string;
+  displayName: string | null;
+  sAMAccountName: string | null;
+}
+
+interface DomainController {
+  id: string;
+  name: string;
+}
+
+interface IdentityState {
+  accountId: string;
+  displayName: string | null;
+  lockedOut: boolean;
+  lockedUntil: string | null;
+  controllers: { id: string; name: string; badPwdCount: number; lastLogon: string | null }[];
+}
+
+interface LogonAttemptResult {
+  succeeded: boolean;
+  lockedOut: boolean;
+  lockedUntil: string | null;
+  badPwdCount: number;
+}
+
+interface ReplicationChange {
+  id: number;
+  attributeName: string;
+  version: number;
+  originatingDcId: string;
+  value: string;
+}
+
+function IdentityLockoutPanel() {
+  const queryClient = useQueryClient();
+  const [accountId, setAccountId] = React.useState("");
+  const [domainControllerId, setDomainControllerId] = React.useState("");
+  const [result, setResult] = React.useState<LogonAttemptResult | null>(null);
+  const accounts = useQuery({
+    queryKey: ["identity-accounts"],
+    queryFn: () => apiGet<IdentityAccount[]>("/api/identity/accounts"),
+  });
+  const controllers = useQuery({
+    queryKey: ["domain-controllers"],
+    queryFn: () => apiGet<DomainController[]>("/api/domain/controllers"),
+  });
+  const selectedAccountId = accountId || accounts.data?.[0]?.id || "";
+  const selectedDcId = domainControllerId || controllers.data?.[0]?.id || "";
+  const state = useQuery({
+    queryKey: ["identity-state", selectedAccountId],
+    queryFn: () => apiGet<IdentityState>(`/api/identity/accounts/${selectedAccountId}/state`),
+    enabled: Boolean(selectedAccountId),
+  });
+  const audit = useQuery({
+    queryKey: ["audit-events"],
+    queryFn: () => apiGet<{ id: number; eventId: number; actor: string; outcome: string }[]>("/api/audit/events?limit=20"),
+  });
+  const replication = useQuery({
+    queryKey: ["replication-metadata", selectedAccountId],
+    queryFn: () =>
+      apiGet<ReplicationChange[]>(`/api/replication/metadata?accountId=${encodeURIComponent(selectedAccountId)}`),
+    enabled: Boolean(selectedAccountId),
+  });
+  const attempt = useMutation({
+    mutationFn: (credentialValid: boolean) =>
+      apiPost<LogonAttemptResult>("/api/identity/attempt", {
+        accountId: selectedAccountId,
+        domainControllerId: selectedDcId,
+        credentialValid,
+      }),
+    onSuccess: async (data) => {
+      setResult(data);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["identity-state", selectedAccountId] }),
+        queryClient.invalidateQueries({ queryKey: ["audit-events"] }),
+        queryClient.invalidateQueries({ queryKey: ["replication-metadata", selectedAccountId] }),
+      ]);
+    },
+  });
+  const advanceClock = useMutation({
+    mutationFn: () => apiPost<{ now: string }>("/api/simulator/fast-forward", { ms: 30 * 60 * 1000 }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["identity-state", selectedAccountId] });
+    },
+  });
+
+  if (accounts.isLoading || controllers.isLoading) return <div>Loading identity simulator…</div>;
+  if (accounts.error || controllers.error) {
+    const error = accounts.error ?? controllers.error;
+    return <div className="text-red-400">Failed to load identity data: {String(error)}</div>;
+  }
+  if (!accounts.data?.length || !controllers.data?.length) {
+    return <div className="text-amber-300">Seed the lab domain and its domain controllers to continue.</div>;
+  }
+
+  return (
+    <div className="max-w-4xl space-y-5" data-testid="identity-lockout">
+      <p className="text-sm text-slate-400">
+        Simulate logon outcomes without entering or storing a password. Lab policy: lock after
+        5 failed attempts; 30-minute observation window and lockout.
+      </p>
+      <div className="grid gap-4 rounded border border-slate-700 bg-slate-800/60 p-4 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm text-slate-300">
+          Account
+          <select
+            aria-label="Account"
+            className="rounded border border-slate-600 bg-slate-900 p-2 text-white"
+            value={selectedAccountId}
+            onChange={(event) => {
+              setAccountId(event.target.value);
+              setResult(null);
+            }}
+          >
+            {accounts.data.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.displayName || account.cn} {account.sAMAccountName ? `(${account.sAMAccountName})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm text-slate-300">
+          Domain controller
+          <select
+            aria-label="Domain controller"
+            className="rounded border border-slate-600 bg-slate-900 p-2 text-white"
+            value={selectedDcId}
+            onChange={(event) => {
+              setDomainControllerId(event.target.value);
+              setResult(null);
+            }}
+          >
+            {controllers.data.map((dc) => (
+              <option key={dc.id} value={dc.id}>{dc.name}</option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={attempt.isPending}
+          onClick={() => attempt.mutate(false)}
+          className="rounded border border-amber-700 bg-amber-950/60 px-3 py-2 text-sm text-amber-200 disabled:opacity-50"
+        >
+          Simulate invalid credential
+        </button>
+        <button
+          type="button"
+          disabled={attempt.isPending}
+          onClick={() => attempt.mutate(true)}
+          className="rounded border border-emerald-700 bg-emerald-950/60 px-3 py-2 text-sm text-emerald-200 disabled:opacity-50"
+        >
+          Simulate valid credential
+        </button>
+      </div>
+      {attempt.error && <p className="text-red-400">Logon simulation failed: {String(attempt.error)}</p>}
+      {result && (
+        <p data-testid="logon-result" className={result.succeeded ? "text-emerald-300" : "text-amber-300"}>
+          {result.succeeded ? "Logon succeeded." : result.lockedOut ? "Account is locked out." : `Logon failed. Bad attempts at this DC: ${result.badPwdCount}.`}
+        </p>
+      )}
+      <section className="rounded border border-slate-700 bg-slate-800/60 p-4">
+        <h2 className="mb-2 font-semibold">Account state across domain controllers</h2>
+        <button
+          type="button"
+          disabled={advanceClock.isPending}
+          onClick={() => advanceClock.mutate()}
+          className="mb-3 rounded border border-slate-600 px-3 py-1 text-xs text-slate-200 disabled:opacity-50"
+        >
+          Advance virtual time 30 minutes
+        </button>
+        {advanceClock.error && <p className="text-red-400">Could not advance virtual time: {String(advanceClock.error)}</p>}
+        {state.error && <p className="text-red-400">Failed to load state: {String(state.error)}</p>}
+        {state.data && (
+          <>
+            <p data-testid="lockout-status" className={state.data.lockedOut ? "mb-2 text-red-300" : "mb-2 text-emerald-300"}>
+              {state.data.lockedOut ? `Locked until ${state.data.lockedUntil}` : "Not locked"}
+            </p>
+            <ul className="space-y-1 text-sm">
+              {state.data.controllers.map((dc) => (
+                <li key={dc.id}>
+                  {dc.name}: {dc.badPwdCount} failed attempts
+                  {dc.lastLogon !== null ? `; last logon ${dc.lastLogon}` : ""}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+      <section className="rounded border border-slate-700 bg-slate-800/60 p-4">
+        <h2 className="mb-2 font-semibold">Recent audit events</h2>
+        {audit.error && <p className="text-red-400">Failed to load audit events: {String(audit.error)}</p>}
+        <ul className="space-y-1 text-sm text-slate-300">
+          {audit.data?.map((event) => <li key={event.id}>Event {event.eventId} — {event.actor} — {event.outcome}</li>)}
+        </ul>
+      </section>
+      <section className="rounded border border-slate-700 bg-slate-800/60 p-4" data-testid="replication-metadata">
+        <h2 className="mb-2 font-semibold">Replicated attribute metadata</h2>
+        {replication.error && <p className="text-red-400">Failed to load metadata: {String(replication.error)}</p>}
+        <ul className="space-y-1 text-sm text-slate-300">
+          {replication.data?.map((change) => (
+            <li key={change.id}>
+              {change.attributeName} v{change.version} from {change.originatingDcId}: {change.value}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 export function App() {
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [section, setSection] = React.useState<"domain-root" | "identity-lockout">("domain-root");
 
   return (
     <QueryClientProvider client={queryClient}>
       <div className="flex h-screen bg-slate-950 text-slate-100">
-        <Sidebar selectedId={selectedId} onSelect={setSelectedId} />
+        <Sidebar
+          selectedId={selectedId}
+          onSelect={(id) => {
+            setSelectedId(id === "identity-lockout" ? null : id);
+            setSection(id === "identity-lockout" ? "identity-lockout" : "domain-root");
+          }}
+        />
         <main className="flex-1 overflow-auto p-6">
-          {selectedId ? (
+          {section === "identity-lockout" ? (
+            <>
+              <h1 className="mb-4 text-xl font-semibold">Identity &amp; Lockout</h1>
+              <IdentityLockoutPanel />
+            </>
+          ) : selectedId ? (
             <>
               <div className="mb-4 flex items-center justify-between">
                 <h1 className="text-xl font-semibold">Object Properties</h1>

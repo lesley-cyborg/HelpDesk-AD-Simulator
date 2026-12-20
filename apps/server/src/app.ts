@@ -4,7 +4,26 @@ import { errorsPlugin } from "./plugins/errors.js";
 import { dbPlugin } from "./plugins/db.js";
 import { authPlugin } from "./plugins/auth.js";
 import { clockPlugin } from "./plugins/clock.js";
-import { getTree, getObjectById } from "./modules/directory/service.js";
+import { buildDn } from "@hds/core/dn";
+import { SECURITY_EVENT } from "@hds/shared";
+import {
+  createObject,
+  deleteObject,
+  getObjectById,
+  getTombstones,
+  getTree,
+  updateObject,
+  type CreateObjectInput,
+  type UpdateObjectInput,
+} from "./modules/directory/service.js";
+import { listAuditEvents, recordAuditEvent } from "./modules/audit/service.js";
+import {
+  attemptLogon,
+  getAccountDcState,
+  listDomainControllers,
+  listIdentityAccounts,
+  listReplicationMetadata,
+} from "./modules/identity/service.js";
 
 
 // Walking skeleton: routes query Prisma directly for now. P1a refactors the
@@ -36,8 +55,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       netbiosName: domain.netbiosName,
       domainSid: domain.domainSid,
       functionalLevel: domain.functionalLevel,
-      // Display DN for P0; proper DN parse/build/escape lands in core/dn (P1a).
-      dn: `DC=${domain.dnsName.split(".").join(",DC=")}`,
+      dn: buildDn(domain.dnsName.split(".").map((value) => ({ type: "DC" as const, value }))),
       forest: domain.tree.forest.name,
       tree: domain.tree.name,
     };
@@ -50,6 +68,120 @@ export async function buildApp(): Promise<FastifyInstance> {
       throw Object.assign(new Error(`Object not found: ${id}`), { statusCode: 404, code: "NOT_FOUND" });
     }
     return obj;
+  });
+
+  app.post("/api/domain/objects", async (request, reply) => {
+    const obj = await createObject(app.prisma, request.body as CreateObjectInput);
+    await recordAuditEvent(app.prisma, {
+      eventId: SECURITY_EVENT.DIRECTORY_OBJECT_CREATED,
+      occurredAt: app.clock.nowIso(),
+      actor: request.persona.samAccountName,
+      targetId: obj.id,
+      outcome: "success",
+      details: { operation: "create", dn: obj.dn },
+    });
+    return reply.code(201).send(obj);
+  });
+
+  app.patch("/api/domain/objects/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    const obj = await updateObject(app.prisma, id, request.body as UpdateObjectInput);
+    if (!obj) {
+      throw Object.assign(new Error(`Object not found: ${id}`), { statusCode: 404, code: "NOT_FOUND" });
+    }
+    const input = request.body as UpdateObjectInput;
+    await recordAuditEvent(app.prisma, {
+      eventId: input.parentId !== undefined
+        ? SECURITY_EVENT.DIRECTORY_OBJECT_MOVED
+        : SECURITY_EVENT.DIRECTORY_OBJECT_MODIFIED,
+      occurredAt: app.clock.nowIso(),
+      actor: request.persona.samAccountName,
+      targetId: obj.id,
+      outcome: "success",
+      details: { operation: input.parentId !== undefined ? "move" : "modify", dn: obj.dn },
+    });
+    return obj;
+  });
+
+  app.delete("/api/domain/objects/:id", async (request) => {
+    const { id } = request.params as { id: string };
+    const obj = await deleteObject(app.prisma, app.clock, id);
+    if (!obj) {
+      throw Object.assign(new Error(`Object not found: ${id}`), { statusCode: 404, code: "NOT_FOUND" });
+    }
+    await recordAuditEvent(app.prisma, {
+      eventId: SECURITY_EVENT.DIRECTORY_OBJECT_DELETED,
+      occurredAt: app.clock.nowIso(),
+      actor: request.persona.samAccountName,
+      targetId: obj.id,
+      outcome: "success",
+      details: { operation: "delete", dn: obj.dn },
+    });
+    return obj;
+  });
+
+  app.get("/api/domain/tombstones", async () => getTombstones(app.prisma));
+
+  app.get("/api/domain/controllers", async () => listDomainControllers(app.prisma));
+  app.post("/api/simulator/fast-forward", async (request) => {
+    const body = request.body as { ms?: unknown } | null;
+    if (
+      !body ||
+      typeof body.ms !== "number" ||
+      !Number.isSafeInteger(body.ms) ||
+      body.ms < 0
+    ) {
+      throw Object.assign(new Error("ms must be a non-negative safe integer"), {
+        statusCode: 400,
+        code: "INVALID_FAST_FORWARD",
+      });
+    }
+    await app.fastForward(body.ms);
+    return { now: app.clock.nowIso(), offsetMs: app.clock.offsetMs() };
+  });
+  app.get("/api/identity/accounts", async () => listIdentityAccounts(app.prisma));
+  app.get("/api/identity/accounts/:id/state", async (request) => {
+    const { id } = request.params as { id: string };
+    return getAccountDcState(app.prisma, app.clock, id);
+  });
+  app.post("/api/identity/attempt", async (request) => {
+    const body = request.body as {
+      accountId?: unknown;
+      domainControllerId?: unknown;
+      credentialValid?: unknown;
+    } | null;
+    if (
+      !body ||
+      typeof body.accountId !== "string" ||
+      typeof body.domainControllerId !== "string" ||
+      typeof body.credentialValid !== "boolean"
+    ) {
+      throw Object.assign(new Error("accountId, domainControllerId, and credentialValid are required"), {
+        statusCode: 400,
+        code: "INVALID_LOGON_ATTEMPT",
+      });
+    }
+    return attemptLogon(app.prisma, app.clock, {
+      accountId: body.accountId,
+      domainControllerId: body.domainControllerId,
+      credentialValid: body.credentialValid,
+    }, request.persona.samAccountName);
+  });
+  app.get("/api/audit/events", async (request) => {
+    const { limit } = request.query as { limit?: string };
+    const parsedLimit = limit === undefined ? 100 : Number(limit);
+    if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 500) {
+      throw Object.assign(new Error("limit must be an integer from 1 to 500"), {
+        statusCode: 400,
+        code: "INVALID_LIMIT",
+      });
+    }
+    return listAuditEvents(app.prisma, parsedLimit);
+  });
+  app.get("/api/replication/metadata", async (request) => {
+    const { accountId } = request.query as { accountId?: string };
+    const metadata = await listReplicationMetadata(app.prisma, accountId);
+    return metadata.map((row) => ({ ...row, originatingTime: row.originatingTime.toString() }));
   });
   
   return app;

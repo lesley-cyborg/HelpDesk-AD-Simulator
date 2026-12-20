@@ -20,3 +20,16 @@ test("clicking a directory object opens its properties", async ({ page }) => {
   await expect(main.getByText(/S-1-5-21-/)).toBeVisible();
   await expect(main.getByText("DONT_EXPIRE_PASSWORD")).toBeVisible();
 });
+
+test("identity simulator records a successful logon and its audit event", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("nav-identity-lockout").click();
+  const panel = page.getByTestId("identity-lockout");
+  await expect(panel).toBeVisible();
+  await panel.getByLabel("Account").selectOption("user-administrator");
+  await panel.getByLabel("Domain controller").selectOption("dc-nvt-dc01");
+  await panel.getByRole("button", { name: "Simulate valid credential" }).click();
+  await expect(panel.getByTestId("logon-result")).toHaveText("Logon succeeded.");
+  await expect(panel.getByText(/Event 4624/).first()).toBeVisible();
+  await expect(panel.getByTestId("replication-metadata").getByText(/lastLogonTimestamp/).first()).toBeVisible();
+});
