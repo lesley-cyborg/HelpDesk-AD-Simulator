@@ -25,16 +25,17 @@
   RFC 4122 UUIDv4 version/variant bits, and account-like objectSIDs use the domain
   SID plus the next available RID.
 
-## ADR-008 (Accepted 2026-12-16) — transitive Prisma advisories triage
-pnpm audit: 2 high, both via @prisma/config (Prisma 6.19.3, config-time only).
+## ADR-008 (Accepted 2026-12-16; updated 2026-12-20) — transitive Prisma advisories triage
+Both advisories are transitive through @prisma/config (Prisma 6.19.3).
 - effect <=3.22.0 (GHSA-7589-6fvf-x4pw, ReDoS): override ^3.22.1 in
-  pnpm-workspace.yaml — a patch, API-safe. Remove once Prisma bumps
-  @prisma/config (track prisma/orm#31125).
-- deepmerge-ts <8.0.0 (GHSA-ggr8-5vv4-36mx, stack exhaustion): NOT overridden.
-  v8 is a major with breaking changes touching @prisma/config (prisma/orm#30052);
-  forcing it risks the CLI needed for migrations. @prisma/config merges OUR
-  config only (no untrusted/recursive input) -> negligible real exploitability.
-  Accepted risk; revisit on a safe upstream bump. Detail in docs/VERIFY.md.
+  pnpm-workspace.yaml. Remove once Prisma updates @prisma/config (track
+  prisma/orm#31125).
+- deepmerge-ts <8.0.0 (GHSA-ggr8-5vv4-36mx, stack exhaustion): override ^8.0.3.
+  @prisma/config pins 7.1.5 but uses only the plain `deepmerge` export as the
+  c12 merger for `prisma.config.ts`. This crosses a major version, so schema
+  validation, Prisma client generation, tests, and builds are verified before
+  relying on it. Revisit when Prisma updates @prisma/config (track
+  prisma/orm#30052).
 
 
 ## ADR-007 (Accepted 2026-12-16) — toolchain pins, evidence-based

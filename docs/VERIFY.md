@@ -8,10 +8,13 @@
 - pnpm 11 removed onlyBuiltDependencies; allowBuilds map enforced (postinstalls ran).
 - Vite 8 (rolldown) + @vitejs/plugin-react 6 + @tailwindcss/vite 4.3.5 compatible.
 - effect ReDoS fixed 3.22.1 (GHSA-7589-6fvf-x4pw); override applied, audit clear of it.
-- deepmerge-ts stack exhaustion (GHSA-ggr8-5vv4-36mx) fixed only in v8 (major).
-  Accepted risk (ADR-008): @prisma/config merges OUR config only — no untrusted or
-  recursive input reaches deepmerge in this lab, so exploitability is negligible.
-  Revisit when Prisma bumps @prisma/config (prisma/orm#30052).
+- deepmerge-ts stack exhaustion (GHSA-ggr8-5vv4-36mx) fixed in v8. The pnpm
+  override pins ^8.0.3 over @prisma/config's 7.1.5 dependency. Its only runtime
+  call passes plain `deepmerge` to c12 for the developer-owned Prisma config.
+  Verified with Prisma schema validation, client generation, recursive-graph
+  merge reproduction, 44 unit/API tests, lint/build, and
+  `pnpm audit --audit-level high` (no advisories).
+  Revisit when Prisma updates @prisma/config (prisma/orm#30052).
 
 
 ## Verified at P1a (schema + seed, sourced)
