@@ -8,7 +8,8 @@
     "./rng": "./src/rng/index.ts",
     "./dn": "./src/dn/index.ts",
     "./lockout": "./src/lockout/index.ts",
-    "./replication": "./src/replication/index.ts"
+    "./replication": "./src/replication/index.ts",
+    "./password-policy": "./src/password-policy/index.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

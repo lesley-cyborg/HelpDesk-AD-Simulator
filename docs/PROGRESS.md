@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: Option B Part 3 (help-desk UI actions + e2e + docs) — Option B complete pending green e2e.
-Last completed: 2cfb828 pushed (reset/unlock/change + 0xC0000224 gate, 22 API tests); UI buttons + reset-loop e2e + FIDELITY/VERIFY delivered.
-Next: web tsc + lint + structure + e2e (4 passed) + commit → record demo video → next slice = password-policy math (ROADMAP §0).
+Phase: ROADMAP §0 item 2 — password-policy math, Part 1 of 3 (pure core module).
+Last completed: reset/unlock/change + 0xC0000224 gate committed (2cfb828); Part 3 UI/e2e delivered (evidence pending); core/password-policy + 13 unit tests delivered.
+Next: paste Part 3 e2e (4 passed) + core tests (42) → Part 2 (PasswordHistory schema + hashing + service policy/expiry + API tests).
