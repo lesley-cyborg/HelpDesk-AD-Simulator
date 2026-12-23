@@ -333,3 +333,105 @@ export async function listReplicationMetadata(prisma: PrismaClient, accountId?: 
     take: 500,
   });
 }
+
+export async function unlockAccount(
+  prisma: PrismaClient,
+  clock: Clock,
+  accountId: string,
+  actor: string,
+) {
+  const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
+  if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
+    throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
+  }
+  // lockoutTime is shared/replicated; clearing it unlocks on every DC. Per-DC
+  // counters are cleared too ([SIMPLIFIED]: real AD resets them as DCs learn of
+  // the unlock; our shared store is instant).
+  await prisma.directoryObject.update({ where: { id: accountId }, data: { lockoutTime: 0n } });
+  await prisma.dcObjectState.updateMany({
+    where: { directoryObjectId: accountId },
+    data: { badPwdCount: 0, badPasswordTime: 0n },
+  });
+  await recordAuditEvent(prisma, {
+    eventId: SECURITY_EVENT.USER_UNLOCKED,
+    occurredAt: clock.nowIso(),
+    actor,
+    targetId: accountId,
+    outcome: "success",
+    details: { operation: "unlock" },
+  });
+  return { accountId, unlocked: true };
+}
+
+export async function resetPassword(
+  prisma: PrismaClient,
+  clock: Clock,
+  accountId: string,
+  actor: string,
+  verificationNote: string,
+) {
+  const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
+  if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
+    throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
+  }
+  if (verificationNote.trim().length < 10) {
+    throw Object.assign(new Error("Identity verification note required (>= 10 characters)"), {
+      statusCode: 400,
+      code: "VERIFICATION_REQUIRED",
+    });
+  }
+  // Admin sets a new password WITHOUT knowing the old one (4724). pwdLastSet=0
+  // forces a change at next logon. Reset does NOT unlock — separate right.
+  await prisma.directoryObject.update({ where: { id: accountId }, data: { pwdLastSet: 0n } });
+  await recordAuditEvent(prisma, {
+    eventId: SECURITY_EVENT.PASSWORD_RESET_ATTEMPT,
+    occurredAt: clock.nowIso(),
+    actor,
+    targetId: accountId,
+    outcome: "success",
+    details: { operation: "reset", verification: verificationNote.trim() },
+  });
+  return { accountId, mustChangePassword: true };
+}
+
+export async function changePassword(
+  prisma: PrismaClient,
+  clock: Clock,
+  accountId: string,
+  credentialValid: boolean,
+  actor: string,
+) {
+  const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
+  if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
+    throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
+  }
+  // User proves knowledge of the old/temp password (4723). [SIMPLIFIED]: no
+  // history/age/complexity math yet — that is the password-policy slice.
+  if (!credentialValid) {
+    await recordAuditEvent(prisma, {
+      eventId: SECURITY_EVENT.PASSWORD_CHANGE_ATTEMPT,
+      occurredAt: clock.nowIso(),
+      actor,
+      targetId: accountId,
+      outcome: "failure",
+      details: { reason: "old-password-invalid" },
+    });
+    throw Object.assign(new Error("Old password verification failed"), {
+      statusCode: 400,
+      code: "OLD_PASSWORD_INVALID",
+    });
+  }
+  await prisma.directoryObject.update({
+    where: { id: accountId },
+    data: { pwdLastSet: toFileTime(clock.now()) },
+  });
+  await recordAuditEvent(prisma, {
+    eventId: SECURITY_EVENT.PASSWORD_CHANGE_ATTEMPT,
+    occurredAt: clock.nowIso(),
+    actor,
+    targetId: accountId,
+    outcome: "success",
+    details: { operation: "change" },
+  });
+  return { accountId, mustChangePassword: false, pwdLastSet: clock.nowIso() };
+}

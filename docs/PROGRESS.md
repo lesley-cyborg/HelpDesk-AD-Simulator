@@ -49,6 +49,6 @@
 
 ## Resume note
 
-+Phase: Option C docs handoff — e2e browser setup fixed (Linux, per-machine install).
-+Last completed: README quickstart now includes playwright install; awaiting 3-passed e2e + docs commit.
-+Next: e2e 3 passed → commit docs → Option B = reset + unlock (P1b gap-fill) [ASSUMPTION].
+Phase: Option B Part 1 (P1b gap-fill: reset/unlock/change endpoints).
+Last completed: e2e 3 passed on Linux; Option C docs committed; unlock 4767 / reset 4724 (pwdLastSet=0, verification note) / change 4723 + 3 API tests delivered.
+Next: server tests 22 passing + commit → Part 2 (bind-gate 0xC0000224 + seed pwdLastSet fix + UI buttons + FIDELITY/e2e). Need: cat scripts/seed.mjs.

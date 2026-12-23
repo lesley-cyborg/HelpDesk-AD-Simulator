@@ -19,6 +19,9 @@ import {
 import { listAuditEvents, recordAuditEvent } from "./modules/audit/service.js";
 import {
   attemptLogon,
+  changePassword,
+  resetPassword,
+  unlockAccount,
   getAccountDcState,
   listDomainControllers,
   listIdentityAccounts,
@@ -167,6 +170,33 @@ export async function buildApp(): Promise<FastifyInstance> {
       credentialValid: body.credentialValid,
     }, request.persona.samAccountName);
   });
+
+  app.post("/api/identity/accounts/:id/unlock", async (request) => {
+    const { id } = request.params as { id: string };
+    return unlockAccount(app.prisma, app.clock, id, request.persona.samAccountName);
+  });
+  app.post("/api/identity/accounts/:id/reset", async (request) => {
+    const { id } = request.params as { id: string };
+    const body = request.body as { verificationNote?: unknown } | null;
+    if (!body || typeof body.verificationNote !== "string") {
+      throw Object.assign(new Error("verificationNote is required"), {
+        statusCode: 400,
+        code: "VERIFICATION_REQUIRED",
+      });
+    }
+    return resetPassword(app.prisma, app.clock, id, request.persona.samAccountName, body.verificationNote);
+  });
+  app.post("/api/identity/accounts/:id/change-password", async (request) => {
+    const { id } = request.params as { id: string };
+    const body = request.body as { credentialValid?: unknown } | null;
+    if (!body || typeof body.credentialValid !== "boolean") {
+      throw Object.assign(new Error("credentialValid is required"), {
+        statusCode: 400,
+        code: "INVALID_CHANGE_REQUEST",
+      });
+    }
+    return changePassword(app.prisma, app.clock, id, body.credentialValid, request.persona.samAccountName);
+  });  
   app.get("/api/audit/events", async (request) => {
     const { limit } = request.query as { limit?: string };
     const parsedLimit = limit === undefined ? 100 : Number(limit);
