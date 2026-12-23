@@ -254,6 +254,29 @@ export async function attemptLogon(
     };
   }
 
+  // Correct credential but pwdLastSet=0 => STATUS_PASSWORD_MUST_CHANGE
+  // (0xC0000224). The bind fails until the user changes the password (4723).
+  if (account.pwdLastSet === 0n) {
+    await recordAuditEvent(prisma, {
+      eventId: SECURITY_EVENT.LOGON_FAILURE,
+      occurredAt: clock.nowIso(),
+      actor,
+      targetId: account.id,
+      domainControllerId: dc.id,
+      outcome: "must-change-password",
+      details: { subStatus: "0xC0000224" },
+    });
+    return {
+      accountId: account.id,
+      domainControllerId: dc.id,
+      succeeded: false,
+      lockedOut: false,
+      lockedUntil: null,
+      badPwdCount: state.badPwdCount,
+      mustChangePassword: true,
+    };
+  }
+
   await prisma.dcObjectState.update({
     where: {
       directoryObjectId_domainControllerId: {

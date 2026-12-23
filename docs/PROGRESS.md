@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: Option B Part 1 (P1b gap-fill: reset/unlock/change endpoints).
-Last completed: e2e 3 passed on Linux; Option C docs committed; unlock 4767 / reset 4724 (pwdLastSet=0, verification note) / change 4723 + 3 API tests delivered.
-Next: server tests 22 passing + commit → Part 2 (bind-gate 0xC0000224 + seed pwdLastSet fix + UI buttons + FIDELITY/e2e). Need: cat scripts/seed.mjs.
+Phase: Option B Part 2 (must-change bind gate + pwdLastSet seed/create fix).
+Last completed: 22 server tests green incl. reset→gate→change→bind loop; seed/create set real pwdLastSet; committed.
+Next: Part 3 = Identity panel buttons (unlock/reset/change) + e2e for the reset loop + FIDELITY/VERIFY updates.

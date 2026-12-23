@@ -11,6 +11,11 @@ import {
 import { createRng } from "@hds/core/rng";
 import type { Clock } from "@hds/core/clock";
 
+// FILETIME conversion mirrors modules/identity (100-ns ticks since 1601-01-01).
+// TODO(password-policy slice): consolidate both into packages/core/clock.
+const FILETIME_EPOCH_OFFSET = 116_444_736_000_000_000n;
+const FILETIME_TICKS_PER_MS = 10_000n;
+
 export interface TreeNode {
   id: string;
   objectGUID: string;
@@ -250,6 +255,7 @@ async function nextRid(prisma: PrismaClient, domainSid: string): Promise<number>
 
 export async function createObject(
   prisma: PrismaClient,
+  clock: Clock,
   input: CreateObjectInput,
 ): Promise<ObjectDetail> {
   if (!input.cn?.trim()) throw domainError(400, "INVALID_CN", "cn is required");
@@ -300,6 +306,10 @@ export async function createObject(
         title: input.title ?? null,
         mail: input.mail ?? null,
         protectFromDeletion: input.protectFromDeletion ?? false,
+        // New security principals are created with a password set "now".
+        ...(needsSid && {
+          pwdLastSet: BigInt(clock.now()) * FILETIME_TICKS_PER_MS + FILETIME_EPOCH_OFFSET,
+        }),
       },
     });
   } catch (error) {

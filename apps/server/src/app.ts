@@ -74,7 +74,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   app.post("/api/domain/objects", async (request, reply) => {
-    const obj = await createObject(app.prisma, request.body as CreateObjectInput);
+    const obj = await createObject(app.prisma, app.clock, request.body as CreateObjectInput);
     await recordAuditEvent(app.prisma, {
       eventId: SECURITY_EVENT.DIRECTORY_OBJECT_CREATED,
       occurredAt: app.clock.nowIso(),

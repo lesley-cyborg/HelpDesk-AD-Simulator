@@ -37,6 +37,14 @@ const DOMAIN_ID = "domain-novatide";
 // stable so object SIDs (domain SID + RID) reproduce. See docs/FIDELITY.md.
 const DOMAIN_SID = "S-1-5-21-3623811015-3361044348-30300820";
 
+
+// Seeded accounts are created WITH a password, so pwdLastSet must be a real
+// FILETIME (0 is reserved for "must change at next logon"). Lab clock start from
+// .env — deterministic, no wall-clock reads.
+const SIM_START_UTC = process.env.SIM_START_UTC ?? "2026-01-05T08:00:00Z";
+const FILETIME_EPOCH_OFFSET = 116_444_736_000_000_000n;
+const SEED_PWD_LAST_SET = BigInt(Date.parse(SIM_START_UTC)) * 10_000n + FILETIME_EPOCH_OFFSET;
+
 // Stable GUID per object: same id -> same GUID, regardless of seed order.
 // (UUIDv5-style layout, derived with SHA-1 from the domain + object id.)
 function makeGuid(id = "") {
@@ -59,6 +67,11 @@ async function upsertObject(data) {
   delete update.id;
   delete update.objectGUID;
   delete update.objectSid;
+
+
+  // Credential state is set at creation only; re-seeding must not clobber a
+  // pending "must change" flag or a rotated password time.
+  delete update.pwdLastSet;
 
   await prisma.directoryObject.upsert({
     where: { id },
@@ -236,8 +249,8 @@ async function main() {
   });
 
   // ---- Built-in accounts (Administrator, Guest, krbtgt) -----------------
-  // pwdLastSet stays at the schema default (0 = "must change at next logon") until
-  // P1b adds password hashes; P1b then sets it from the virtual clock start time.
+  // pwdLastSet = lab clock start (accounts exist with a password). 0 would mean
+  // "must change at next logon" for every seeded user — see the bind gate.
   await upsertObject({
     id: "user-administrator",
     objectSid: makeSid(500),
@@ -247,6 +260,7 @@ async function main() {
     userPrincipalName: "Administrator@novatide.local",
     displayName: "Administrator",
     userAccountControl: 66048, // NORMAL_ACCOUNT | DONT_EXPIRE_PASSWORD (512 | 65536)
+    pwdLastSet: SEED_PWD_LAST_SET,
     primaryGroupId: 513,
     domainId: DOMAIN_ID,
     parentId: "obj-cn-users",
@@ -264,6 +278,7 @@ async function main() {
     // NORMAL_ACCOUNT | PASSWD_NOTREQD | DONT_EXPIRE_PASSWORD | ACCOUNTDISABLE
     // (512 | 32 | 65536 | 2 = 66082) [VERIFY against a real DC]
     userAccountControl: 66082,
+    pwdLastSet: SEED_PWD_LAST_SET,
     primaryGroupId: 514,
     domainId: DOMAIN_ID,
     parentId: "obj-cn-users",
@@ -278,6 +293,7 @@ async function main() {
     userPrincipalName: "krbtgt@novatide.local",
     displayName: "krbtgt",
     userAccountControl: 66050, // NORMAL_ACCOUNT | DONT_EXPIRE_PASSWORD | ACCOUNTDISABLE (512 | 65536 | 2)
+    pwdLastSet: SEED_PWD_LAST_SET,
     primaryGroupId: 513,
     domainId: DOMAIN_ID,
     parentId: "obj-cn-users",
@@ -348,6 +364,7 @@ async function main() {
         mail: `${sam}@novatide.local`,
         department: dept.display,
         userAccountControl: 512, // NORMAL_ACCOUNT
+        pwdLastSet: SEED_PWD_LAST_SET,
         primaryGroupId: 513,
         domainId: DOMAIN_ID,
         parentId: `ou-${dept.cn.toLowerCase()}`,

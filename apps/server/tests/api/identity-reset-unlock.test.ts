@@ -105,8 +105,18 @@ describe("P1b reset / unlock / change", () => {
     const row = await app.prisma.directoryObject.findUnique({ where: { id: accountId } });
     expect(row?.pwdLastSet).toBe(0n);
 
+    // Correct credential while pwdLastSet=0 must fail with must-change (0xC0000224).
+    const gated = await app.inject({
+      method: "POST",
+      url: "/api/identity/attempt",
+      payload: { accountId, domainControllerId: dcIds[0], credentialValid: true },
+    });
+    expect(gated.json().succeeded).toBe(false);
+    expect(gated.json().mustChangePassword).toBe(true);
+
     const events = await auditEvents();
     expect(events.some((e) => e.targetId === accountId && e.eventId === 4724 && e.outcome === "success")).toBe(true);
+    expect(events.some((e) => e.targetId === accountId && e.eventId === 4625 && e.outcome === "must-change-password")).toBe(true);
   });
 
   it("change rejects a wrong old credential (4723 failure) and clears must-change on success", async () => {
@@ -125,6 +135,14 @@ describe("P1b reset / unlock / change", () => {
     });
     expect(good.statusCode, good.body).toBe(200);
     expect(good.json().mustChangePassword).toBe(false);
+
+    // After the change, the same correct credential now succeeds.
+    const bind = await app.inject({
+      method: "POST",
+      url: "/api/identity/attempt",
+      payload: { accountId, domainControllerId: dcIds[0], credentialValid: true },
+    });
+    expect(bind.json().succeeded).toBe(true);    
 
     const row = await app.prisma.directoryObject.findUnique({ where: { id: accountId } });
     expect(row!.pwdLastSet > 0n).toBe(true);
