@@ -40,9 +40,15 @@
   audit, and replication history.
 - P1b COMPLETE: 29 core tests + 12 server API tests + 3 Playwright tests pass;
   lint/build/structure pass; seed idempotency verified.
+- P1b lockout slice COMPLETE: 29 core + 19 server API tests (count corrected after
+  object-lifecycle spec) + 3 Playwright specs; lint/build/structure pass; seed
+  idempotent. Acceptance GAPS (reset 4724 / unlock 4767, password policy, LDAP
+  filter, dormant lag) tracked in ROADMAP §0 — phase not fully accepted yet.
+- Docs handoff (Option C): README rewritten (setup/architecture/demos/5-min video
+  storyboard), ROADMAP = future-work plan, p1a phase doc added.
 
 ## Resume note
 
-Phase: P1b COMPLETE ✅
-Last completed: Two-DC identity/lockout simulation, audit events, per-DC state, and logical replication metadata.
-Next: STOP. Await go before P2a.
++Phase: Option C docs handoff — e2e browser setup fixed (Linux, per-machine install).
++Last completed: README quickstart now includes playwright install; awaiting 3-passed e2e + docs commit.
++Next: e2e 3 passed → commit docs → Option B = reset + unlock (P1b gap-fill) [ASSUMPTION].
