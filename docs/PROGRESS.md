@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: ROADMAP §0 item 2 — password-policy math, fixing two reset defects.
-Last completed: bcrypt removed; found reset throwing a generic message AND never persisting the new hash; fixed both + strengthened the reset test to assert the stored hash.
-Next: 30 server tests + e2e 5 passed twice + commit → tick ROADMAP §0 item 2 → LDAP filter search.
+Phase: ROADMAP §0 item 3 — LDAP filter search, Part 2 of 3 (pure scope logic).
+Last completed: Part 1 parser/matcher committed (0150bd1, 84 core tests); applyScope with golden tests delivered.
+Next: core tests green + commit → Part 3 (server endpoint: /api/directory/search with scope + filter + attribute projection + API tests).
