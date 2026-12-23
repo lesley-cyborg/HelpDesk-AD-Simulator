@@ -63,3 +63,16 @@ Append every phase; never delete history.
   No credential is stored or checked.
 - [SIMPLIFIED] Audit records imitate selected Windows event IDs and are simulator
   records, not native Windows Security logs.
+
+### P1b gap-fill — reset / change / unlock
+- [SIMPLIFIED] Reset (4724) requires a free-text identity-verification note (>= 10
+  chars) rather than a real scripted verification workflow. Reset sets
+  pwdLastSet=0 and deliberately does NOT unlock (separate right).
+- [SIMPLIFIED] Change (4723) takes a boolean "old credential valid" outcome; no
+  password is stored or hashed yet. History/age/complexity math is the next slice
+  (ROADMAP §0). Real AD stores NT hashes.
+- [SIMPLIFIED] Unlock (4767) clears lockoutTime and every per-DC counter instantly;
+  real AD clears counters as DCs learn of the unlock.
+- Real semantics kept: a correct credential with pwdLastSet=0 fails with
+  STATUS_PASSWORD_MUST_CHANGE (0xC0000224); audited as 4625 outcome
+  "must-change-password". Seeded/new accounts carry a real pwdLastSet FILETIME.

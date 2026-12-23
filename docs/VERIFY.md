@@ -38,12 +38,15 @@
   observation window, resets to one when outside the window, and applies the
   threshold to lockoutTime ([MS-SAMR] account lockout state maintenance,
   https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-samr/11b31f55-f447-4a63-bbf7-be4c4853c23e).
-- The simulator's 5/30/30 policy and immediate lastLogonTimestamp replication
-  are explicit lab simplifications, not imported Windows default settings.
+- Reset vs change vs unlock are distinct actions/rights: 4724 admin reset (old
+  password unknown), 4723 user change (old password known), 4767 unlock.
+  Source: Ultimate Windows Security encyclopedia (4767 entry)  MS Learn.
+- 0xC0000224 = "user is required to change password at next logon" (NTLM 4776
+  error-code table, Ultimate Windows Security). pwdLastSet=0 is that signal.
 
 ## Verified at P0 (shared constants, sourced)
 
-- UAC bit flags + composites (512/514/4096/532480): MS Learn KB305144. FIDELITY:
+- UAC bit flags  composites (512/514/4096/532480): MS Learn KB305144. FIDELITY:
   LOCKOUT & PASSWORD_EXPIRED are computed (msDS-User-Account-Control-Computed),
   not writable UAC bits — model read-only in P1b.
 - Well-known RIDs/SIDs: MS Learn "Security identifiers". Builtin domain id = 32;

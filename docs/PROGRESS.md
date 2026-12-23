@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: Option B Part 2 (must-change bind gate + pwdLastSet seed/create fix).
-Last completed: 22 server tests green incl. reset→gate→change→bind loop; seed/create set real pwdLastSet; committed.
-Next: Part 3 = Identity panel buttons (unlock/reset/change) + e2e for the reset loop + FIDELITY/VERIFY updates.
+Phase: Option B Part 3 (help-desk UI actions + e2e + docs) — Option B complete pending green e2e.
+Last completed: 2cfb828 pushed (reset/unlock/change + 0xC0000224 gate, 22 API tests); UI buttons + reset-loop e2e + FIDELITY/VERIFY delivered.
+Next: web tsc + lint + structure + e2e (4 passed) + commit → record demo video → next slice = password-policy math (ROADMAP §0).

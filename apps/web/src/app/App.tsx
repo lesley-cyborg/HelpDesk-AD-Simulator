@@ -332,6 +332,7 @@ interface LogonAttemptResult {
   lockedOut: boolean;
   lockedUntil: string | null;
   badPwdCount: number;
+  mustChangePassword?: boolean;
 }
 
 interface ReplicationChange {
@@ -394,6 +395,43 @@ function IdentityLockoutPanel() {
       await queryClient.invalidateQueries({ queryKey: ["identity-state", selectedAccountId] });
     },
   });
+
+  const [verificationNote, setVerificationNote] = React.useState("");
+  const [actionMessage, setActionMessage] = React.useState<string | null>(null);
+  const refreshIdentity = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["identity-state", selectedAccountId] }),
+      queryClient.invalidateQueries({ queryKey: ["audit-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["replication-metadata", selectedAccountId] }),
+    ]);
+  };
+  const unlock = useMutation({
+    mutationFn: () => apiPost<{ unlocked: boolean }>(`/api/identity/accounts/${selectedAccountId}/unlock`, {}),
+    onSuccess: async () => {
+      setActionMessage("Account unlocked (event 4767).");
+      setResult(null);
+      await refreshIdentity();
+    },
+  });
+  const reset = useMutation({
+    mutationFn: () =>
+      apiPost<{ mustChangePassword: boolean }>(`/api/identity/accounts/${selectedAccountId}/reset`, { verificationNote }),
+    onSuccess: async () => {
+      setActionMessage("Password reset (event 4724). User must change it at next logon.");
+      setResult(null);
+      await refreshIdentity();
+    },
+  });
+  const change = useMutation({
+    mutationFn: () =>
+      apiPost<{ mustChangePassword: boolean }>(`/api/identity/accounts/${selectedAccountId}/change-password`, { credentialValid: true }),
+    onSuccess: async () => {
+      setActionMessage("User changed password (event 4723).");
+      setResult(null);
+      await refreshIdentity();
+    },
+  });
+
 
   if (accounts.isLoading || controllers.isLoading) return <div>Loading identity simulator…</div>;
   if (accounts.error || controllers.error) {
@@ -465,9 +503,64 @@ function IdentityLockoutPanel() {
       {attempt.error && <p className="text-red-400">Logon simulation failed: {String(attempt.error)}</p>}
       {result && (
         <p data-testid="logon-result" className={result.succeeded ? "text-emerald-300" : "text-amber-300"}>
-          {result.succeeded ? "Logon succeeded." : result.lockedOut ? "Account is locked out." : `Logon failed. Bad attempts at this DC: ${result.badPwdCount}.`}
+          {result.succeeded
+            ? "Logon succeeded."
+            : result.mustChangePassword
+              ? "Password must be changed at next logon (0xC0000224)."
+              : result.lockedOut
+                ? "Account is locked out."
+                : `Logon failed. Bad attempts at this DC: ${result.badPwdCount}.`}
         </p>
       )}
+      <section className="rounded border border-slate-700 bg-slate-800/60 p-4" data-testid="helpdesk-actions">
+        <h2 className="mb-2 font-semibold">Help desk actions (separate rights)</h2>
+        <p className="mb-2 text-xs text-slate-400">
+          Unlock is not reset. A reset sets a new password without knowing the old one and forces a
+          change at next logon — it does not unlock a locked account.
+        </p>
+        <label className="mb-2 grid gap-1 text-sm text-slate-300">
+          Identity verification note (required for reset)
+          <input
+            aria-label="Identity verification note"
+            value={verificationNote}
+            onChange={(event) => setVerificationNote(event.target.value)}
+            placeholder="e.g. Verified employee ID  callback to manager"
+            className="rounded border border-slate-600 bg-slate-900 p-2 text-white"
+          />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={unlock.isPending}
+            onClick={() => unlock.mutate()}
+            className="rounded border border-sky-700 bg-sky-950/60 px-3 py-2 text-sm text-sky-200 disabled:opacity-50"
+          >
+            Unlock account (4767)
+          </button>
+          <button
+            type="button"
+            disabled={reset.isPending || verificationNote.trim().length < 10}
+            onClick={() => reset.mutate()}
+            className="rounded border border-violet-700 bg-violet-950/60 px-3 py-2 text-sm text-violet-200 disabled:opacity-50"
+          >
+            Reset password (4724)
+          </button>
+          <button
+            type="button"
+            disabled={change.isPending}
+            onClick={() => change.mutate()}
+            className="rounded border border-emerald-700 bg-emerald-950/60 px-3 py-2 text-sm text-emerald-200 disabled:opacity-50"
+          >
+            User changes password (4723)
+          </button>
+        </div>
+        {(unlock.error || reset.error || change.error) && (
+          <p className="mt-2 text-red-400">Action failed: {String(unlock.error ?? reset.error ?? change.error)}</p>
+        )}
+        {actionMessage && (
+          <p data-testid="action-message" className="mt-2 text-sky-300">{actionMessage}</p>
+        )}
+      </section>
       <section className="rounded border border-slate-700 bg-slate-800/60 p-4">
         <h2 className="mb-2 font-semibold">Account state across domain controllers</h2>
         <button
