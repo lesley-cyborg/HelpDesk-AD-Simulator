@@ -177,25 +177,31 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.post("/api/identity/accounts/:id/reset", async (request) => {
     const { id } = request.params as { id: string };
-    const body = request.body as { verificationNote?: unknown } | null;
+    const body = request.body as { verificationNote?: unknown; newPassword?: unknown } | null;
     if (!body || typeof body.verificationNote !== "string") {
       throw Object.assign(new Error("verificationNote is required"), {
         statusCode: 400,
         code: "VERIFICATION_REQUIRED",
       });
     }
-    return resetPassword(app.prisma, app.clock, id, request.persona.samAccountName, body.verificationNote);
+    if (body.newPassword !== undefined && typeof body.newPassword !== "string") {
+      throw Object.assign(new Error("newPassword must be a string"), { statusCode: 400, code: "INVALID_RESET_REQUEST" });
+    }
+    return resetPassword(app.prisma, app.clock, id, request.persona.samAccountName, body.verificationNote, body.newPassword);
   });
   app.post("/api/identity/accounts/:id/change-password", async (request) => {
     const { id } = request.params as { id: string };
-    const body = request.body as { credentialValid?: unknown } | null;
+    const body = request.body as { credentialValid?: unknown; newPassword?: unknown } | null;
     if (!body || typeof body.credentialValid !== "boolean") {
       throw Object.assign(new Error("credentialValid is required"), {
         statusCode: 400,
         code: "INVALID_CHANGE_REQUEST",
       });
     }
-    return changePassword(app.prisma, app.clock, id, body.credentialValid, request.persona.samAccountName);
+    if (body.newPassword !== undefined && typeof body.newPassword !== "string") {
+      throw Object.assign(new Error("newPassword must be a string"), { statusCode: 400, code: "INVALID_CHANGE_REQUEST" });
+    }
+    return changePassword(app.prisma, app.clock, id, body.credentialValid, request.persona.samAccountName, body.newPassword);
   });  
   app.get("/api/audit/events", async (request) => {
     const { limit } = request.query as { limit?: string };

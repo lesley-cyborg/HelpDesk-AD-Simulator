@@ -64,6 +64,10 @@ model DirectoryObject {
   userPrincipalName String? @unique
   displayName       String?
 
+  // Password material (scrypt + per-user salt). Never returned by the API.
+  passwordHash      String?
+  passwordSalt      String?
+
   // User/computer attributes
   userAccountControl Int    @default(512)
   pwdLastSet         BigInt @default(0)
@@ -91,6 +95,7 @@ model DirectoryObject {
   members             GroupMember[]         @relation("GroupMembers")
   memberOf            GroupMember[]         @relation("MemberOf")
   dcStates            DcObjectState[]
+  passwordHistory     PasswordHistory[]
   auditEvents         AuditEvent[]          @relation("AuditTarget")
   replicationMetadata ReplicationMetadata[]
 
@@ -176,4 +181,17 @@ model SimState {
   clockOffsetMs Int @default(0)
   rngSeed       Int @default(42)
   rngCounter    Int @default(0)
+}
+
+// Previous password hashes, newest first; trimmed to the policy history length.
+// setAt is epoch ms (ordering only) — not a FILETIME attribute.
+model PasswordHistory {
+  id                Int             @id @default(autoincrement())
+  directoryObjectId String
+  salt              String
+  hash              String
+  setAt             BigInt
+  object            DirectoryObject @relation(fields: [directoryObjectId], references: [id], onDelete: Cascade)
+
+  @@index([directoryObjectId])
 }

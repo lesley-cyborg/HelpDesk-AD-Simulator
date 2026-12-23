@@ -1,4 +1,10 @@
 import type { PrismaClient } from "@prisma/client";
+import { randomBytes, scryptSync } from "node:crypto";
+import {
+  DEFAULT_DOMAIN_POLICY,
+  evaluatePasswordChange,
+  isPasswordExpired,
+} from "@hds/core/password-policy";
 import { SECURITY_EVENT, UAC } from "@hds/shared";
 import { isLockedOut, normalizeExpiredLockout, recordFailedAttempt } from "@hds/core/lockout";
 import { resolveReplicationConflict, type ReplicationValue } from "@hds/core/replication";
@@ -25,6 +31,66 @@ function fromFileTime(fileTime: bigint): number | null {
 
 function notFound(code: string, message: string): Error {
   return Object.assign(new Error(message), { statusCode: 404, code });
+}
+
+
+// scrypt via node:crypto — no extra dependency, no native build. Salt is random
+// by design (a deterministic salt would be a vulnerability).
+function hashPassword(password: string, salt: string): string {
+  return scryptSync(password, salt, 64).toString("hex");
+}
+
+async function matchesPasswordHistory(
+  prisma: PrismaClient,
+  account: { id: string; passwordHash: string | null; passwordSalt: string | null },
+  candidate: string,
+): Promise<boolean> {
+  if (account.passwordHash && account.passwordSalt) {
+    if (hashPassword(candidate, account.passwordSalt) === account.passwordHash) return true;
+  }
+  const rows = await prisma.passwordHistory.findMany({
+    where: { directoryObjectId: account.id },
+    orderBy: { setAt: "desc" },
+    take: DEFAULT_DOMAIN_POLICY.historyLength,
+  });
+  return rows.some((row) => hashPassword(candidate, row.salt) === row.hash);
+}
+
+/** Archive the current hash, trim to history length, then store the new one. */
+async function storePassword(
+  prisma: PrismaClient,
+  account: { id: string; passwordHash: string | null; passwordSalt: string | null },
+  candidate: string,
+  nowMs: number,
+): Promise<void> {
+  if (account.passwordHash && account.passwordSalt) {
+    await prisma.passwordHistory.create({
+      data: {
+        directoryObjectId: account.id,
+        salt: account.passwordSalt,
+        hash: account.passwordHash,
+        setAt: BigInt(nowMs),
+      },
+    });
+    const stale = await prisma.passwordHistory.findMany({
+      where: { directoryObjectId: account.id },
+      orderBy: { setAt: "desc" },
+      skip: DEFAULT_DOMAIN_POLICY.historyLength,
+      select: { id: true },
+    });
+    if (stale.length > 0) {
+      await prisma.passwordHistory.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } });
+    }
+  }
+  const salt = randomBytes(16).toString("hex");
+  await prisma.directoryObject.update({
+    where: { id: account.id },
+    data: { passwordSalt: salt, passwordHash: hashPassword(candidate, salt) },
+  });
+}
+
+function policyRejection(message: string): Error {
+  return Object.assign(new Error(message), { statusCode: 400, code: "PASSWORD_POLICY_REJECTED" });
 }
 
 export async function listDomainControllers(prisma: PrismaClient) {
@@ -277,6 +343,32 @@ export async function attemptLogon(
     };
   }
 
+  // Max-age expiry => STATUS_PASSWORD_EXPIRED (0xC0000071). DONT_EXPIRE_PASSWORD
+  // overrides it; 0 max age means never.
+  const dontExpire = (account.userAccountControl & UAC.DONT_EXPIRE_PASSWORD) !== 0;
+  if (isPasswordExpired(fromFileTime(account.pwdLastSet), nowMs, DEFAULT_DOMAIN_POLICY, dontExpire)) {
+    await recordAuditEvent(prisma, {
+      eventId: SECURITY_EVENT.LOGON_FAILURE,
+      occurredAt: clock.nowIso(),
+      actor,
+      targetId: account.id,
+      domainControllerId: dc.id,
+      outcome: "password-expired",
+      details: { subStatus: "0xC0000071" },
+    });
+    return {
+      accountId: account.id,
+      domainControllerId: dc.id,
+      succeeded: false,
+      lockedOut: false,
+      lockedUntil: null,
+      badPwdCount: state.badPwdCount,
+      mustChangePassword: true,
+      passwordExpired: true,
+    };
+  }
+
+
   await prisma.dcObjectState.update({
     where: {
       directoryObjectId_domainControllerId: {
@@ -392,6 +484,7 @@ export async function resetPassword(
   accountId: string,
   actor: string,
   verificationNote: string,
+  newPassword?: string,
 ) {
   const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
   if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
@@ -405,6 +498,32 @@ export async function resetPassword(
   }
   // Admin sets a new password WITHOUT knowing the old one (4724). pwdLastSet=0
   // forces a change at next logon. Reset does NOT unlock — separate right.
+    if (newPassword !== undefined) {
+    const check = evaluatePasswordChange({
+      candidate: newPassword,
+      samAccountName: account.sAMAccountName ?? "",
+      displayName: account.displayName ?? account.cn,
+      policy: DEFAULT_DOMAIN_POLICY,
+      pwdLastSetMs: fromFileTime(account.pwdLastSet),
+      nowMs: clock.now(),
+      isAdminReset: true, // bypasses history  min age; length/complexity still apply
+      matchesHistory: await matchesPasswordHistory(prisma, account, newPassword),
+    });
+    if (!check.ok) {
+      await recordAuditEvent(prisma, {
+        eventId: SECURITY_EVENT.PASSWORD_RESET_ATTEMPT,
+        occurredAt: clock.nowIso(),
+        actor,
+        targetId: accountId,
+        outcome: "failure",
+        details: { reason: "password-invalid", verification: verificationNote.trim() },
+      });
+      throw Object.assign(new Error("New password is invalid"), {
+        statusCode: 400,
+        code: "NEW_PASSWORD_INVALID",
+      });
+    }
+  }
   await prisma.directoryObject.update({ where: { id: accountId }, data: { pwdLastSet: 0n } });
   await recordAuditEvent(prisma, {
     eventId: SECURITY_EVENT.PASSWORD_RESET_ATTEMPT,
@@ -423,13 +542,13 @@ export async function changePassword(
   accountId: string,
   credentialValid: boolean,
   actor: string,
+  newPassword?: string,
 ) {
   const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
   if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
     throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
   }
-  // User proves knowledge of the old/temp password (4723). [SIMPLIFIED]: no
-  // history/age/complexity math yet — that is the password-policy slice.
+  // User proves knowledge of the old/temp password (4723).
   if (!credentialValid) {
     await recordAuditEvent(prisma, {
       eventId: SECURITY_EVENT.PASSWORD_CHANGE_ATTEMPT,
@@ -443,6 +562,30 @@ export async function changePassword(
       statusCode: 400,
       code: "OLD_PASSWORD_INVALID",
     });
+  }
+  if (newPassword !== undefined) {
+    const check = evaluatePasswordChange({
+      candidate: newPassword,
+      samAccountName: account.sAMAccountName ?? "",
+      displayName: account.displayName ?? account.cn,
+      policy: DEFAULT_DOMAIN_POLICY,
+      pwdLastSetMs: fromFileTime(account.pwdLastSet),
+      nowMs: clock.now(),
+      isAdminReset: false,
+      matchesHistory: await matchesPasswordHistory(prisma, account, newPassword),
+    });
+    if (!check.ok) {
+      await recordAuditEvent(prisma, {
+        eventId: SECURITY_EVENT.PASSWORD_CHANGE_ATTEMPT,
+        occurredAt: clock.nowIso(),
+        actor,
+        targetId: accountId,
+        outcome: "failure",
+        details: { reason: check.reason },
+      });
+      throw policyRejection(check.message);
+    }
+    await storePassword(prisma, account, newPassword, clock.now());
   }
   await prisma.directoryObject.update({
     where: { id: accountId },

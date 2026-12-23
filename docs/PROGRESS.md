@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: ROADMAP §0 item 2 — password-policy math, Part 1 of 3 (pure core module).
-Last completed: reset/unlock/change + 0xC0000224 gate committed (2cfb828); Part 3 UI/e2e delivered (evidence pending); core/password-policy + 13 unit tests delivered.
-Next: paste Part 3 e2e (4 passed) + core tests (42) → Part 2 (PasswordHistory schema + hashing + service policy/expiry + API tests).
+Phase: ROADMAP §0 item 2 — password-policy math, Part 2 of 3 (server enforcement).
+Last completed: e2e 4 passed + core 43 passing committed (775d74d); scrypt password material + PasswordHistory + policy rejection reasons + 0xC0000071 expiry gate  8 API tests delivered.
+Next: migrate + 30 server tests + commit → Part 3 (UI password fields + e2e + FIDELITY/VERIFY/ROADMAP tick).
