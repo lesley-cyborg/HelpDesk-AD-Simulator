@@ -73,6 +73,14 @@ Append every phase; never delete history.
   (ROADMAP §0). Real AD stores NT hashes.
 - [SIMPLIFIED] Unlock (4767) clears lockoutTime and every per-DC counter instantly;
   real AD clears counters as DCs learn of the unlock.
-- Real semantics kept: a correct credential with pwdLastSet=0 fails with
-  STATUS_PASSWORD_MUST_CHANGE (0xC0000224); audited as 4625 outcome
-  "must-change-password". Seeded/new accounts carry a real pwdLastSet FILETIME.
+- [SIMPLIFIED] Passwords are hashed with scrypt (node:crypto, 64-byte key) and a
+  random per-user salt; real AD stores NT (MD4) hashes. Salts use
+  crypto.randomBytes — a deliberate exception to the seeded-RNG rule, because a
+  predictable salt is a vulnerability. Hashes and salts are never returned by the API.
+- [SIMPLIFIED] newPassword is optional on reset/change: omitted = force-change
+  flag only (the ADUC checkbox); supplied = a full policy-checked password set.
+- Real: max-age expiry fails a correct bind with 0xC0000071; DONT_EXPIRE_PASSWORD
+  and max age 0 disable expiry. History 24 / max 42 d / min 1 d / min length 7 /
+  complexity on are the real Default Domain Policy values.
+- [VERIFY] Admin reset bypassing history and min age (length/complexity still
+  enforced) is our reading of the documented behaviour; confirm on a lab DC.

@@ -91,20 +91,6 @@ pnpm dev                            # web http://127.0.0.1:5173 · API http://12
 Seed is idempotent — run `pnpm db:seed` twice, counts stay
 `{ objects: 191, users: 153, domainControllers: 2, dcObjectStates: 306 }`.
 
-## Demo scenarios + 5-minute video storyboard
-
-| Time | Show | Say |
-|---|---|---|
-| 0:00–0:30 | Repo + `pnpm verify` green tail | "TS monorepo; pure AD math in /core; locked tree + lint enforce architecture." |
-| 0:30–1:30 | Tree → expand Novatide → Employees → IT → click a user | "DN is the LDAP path; SID = domain SID + RID; GUID never changes on rename/move. UAC is a bitmask — 512 normal, 514 disabled." |
-| 1:30–2:30 | API: create OU → rename → move → delete; try deleting Domain Controllers OU (409) | "Soft delete = tombstone with lastKnownDn; protected OUs reject deletion — same guard real ADUC uses." |
-| 2:30–4:00 | Identity panel: 5 invalid on DC01 → locked on BOTH DCs → advance 30 min → valid on DC02 | "badPwdCount is per-DC and NOT replicated; lockout is shared. 4625 per failure, one 4740. Virtual clock makes lockout expiry testable." |
-| 4:00–4:40 | Audit list + replication metadata (lastLogonTimestamp, originating DC) | "lastLogon is per-DC; lastLogonTimestamp replicates with version/origin metadata — dormant-account reviews must use it." |
-| 4:40–5:00 | ROADMAP.md scroll | "Next: reset/unlock (4724/4767), password policy, LDAP filters, GPO, delegation, help desk — each with acceptance tests." |
-
-Recording: any screen recorder (e.g., OBS Studio), 1280×720 is fine. Rehearse once
-with `pnpm dev` before recording; reset state with `pnpm db:reset && pnpm db:seed`.
-
 ## Tests
 
 | Suite | Count | Command |

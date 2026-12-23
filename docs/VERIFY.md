@@ -41,8 +41,13 @@
 - Reset vs change vs unlock are distinct actions/rights: 4724 admin reset (old
   password unknown), 4723 user change (old password known), 4767 unlock.
   Source: Ultimate Windows Security encyclopedia (4767 entry)  MS Learn.
-- 0xC0000224 = "user is required to change password at next logon" (NTLM 4776
-  error-code table, Ultimate Windows Security). pwdLastSet=0 is that signal.
+- Complexity verified on Microsoft Learn "Password must meet complexity
+  requirements": no samAccountName (check skipped if < 3 chars) and no displayName
+  token >= 3 chars (split on comma, period, hyphen, underscore, space, #, tab);
+  characters from three of five categories.
+- Default Domain Policy values (history 24, max age 42 d, min age 1 d, min length 7)
+  cross-checked against AWS Managed Microsoft AD docs, which mirror Windows defaults.
+- 0xC0000071 = expired password (same NTLM 4776 error-code table).
 
 ## Verified at P0 (shared constants, sourced)
 

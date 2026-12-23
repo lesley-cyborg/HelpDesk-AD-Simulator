@@ -397,6 +397,7 @@ function IdentityLockoutPanel() {
   });
 
   const [verificationNote, setVerificationNote] = React.useState("");
+  const [newPassword, setNewPassword] = React.useState("");
   const [actionMessage, setActionMessage] = React.useState<string | null>(null);
   const refreshIdentity = async () => {
     await Promise.all([
@@ -415,7 +416,10 @@ function IdentityLockoutPanel() {
   });
   const reset = useMutation({
     mutationFn: () =>
-      apiPost<{ mustChangePassword: boolean }>(`/api/identity/accounts/${selectedAccountId}/reset`, { verificationNote }),
+            apiPost<{ mustChangePassword: boolean }>(`/api/identity/accounts/${selectedAccountId}/reset`, {
+              verificationNote,
+              ...(newPassword.length > 0 ? { newPassword } : {}),
+            }),
     onSuccess: async () => {
       setActionMessage("Password reset (event 4724). User must change it at next logon.");
       setResult(null);
@@ -424,7 +428,10 @@ function IdentityLockoutPanel() {
   });
   const change = useMutation({
     mutationFn: () =>
-      apiPost<{ mustChangePassword: boolean }>(`/api/identity/accounts/${selectedAccountId}/change-password`, { credentialValid: true }),
+      apiPost<{ mustChangePassword: boolean }>(`/api/identity/accounts/${selectedAccountId}/change-password`, {
+        credentialValid: true,
+        ...(newPassword.length > 0 ? { newPassword } : {}),
+      }),
     onSuccess: async () => {
       setActionMessage("User changed password (event 4723).");
       setResult(null);
@@ -528,6 +535,21 @@ function IdentityLockoutPanel() {
             className="rounded border border-slate-600 bg-slate-900 p-2 text-white"
           />
         </label>
+        <label className="mb-2 grid gap-1 text-sm text-slate-300">
+          New password (optional — blank only forces a change at next logon)
+          <input
+            type="password"
+            aria-label="New password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            placeholder="Min 7 chars, 3 of 5 categories, no name tokens"
+            className="rounded border border-slate-600 bg-slate-900 p-2 text-white"
+          />
+        </label>
+        <p className="mb-2 text-xs text-slate-500">
+          Policy: history 24 · max age 42 d · min age 1 d · min length 7 · complexity on.
+          Admin reset bypasses history and min age, never length or complexity.
+        </p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -555,7 +577,9 @@ function IdentityLockoutPanel() {
           </button>
         </div>
         {(unlock.error || reset.error || change.error) && (
-          <p className="mt-2 text-red-400">Action failed: {String(unlock.error ?? reset.error ?? change.error)}</p>
+          <p data-testid="action-error" className="mt-2 text-red-400">
+            Action failed: {(unlock.error ?? reset.error ?? change.error)?.message}
+          </p>
         )}
         {actionMessage && (
           <p data-testid="action-message" className="mt-2 text-sky-300">{actionMessage}</p>

@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: ROADMAP §0 item 2 — password-policy math, Part 2 of 3 (server enforcement).
-Last completed: e2e 4 passed + core 43 passing committed (775d74d); scrypt password material + PasswordHistory + policy rejection reasons + 0xC0000071 expiry gate  8 API tests delivered.
-Next: migrate + 30 server tests + commit → Part 3 (UI password fields + e2e + FIDELITY/VERIFY/ROADMAP tick).
+Phase: ROADMAP §0 item 2 — password-policy math, fixing two reset defects.
+Last completed: bcrypt removed; found reset throwing a generic message AND never persisting the new hash; fixed both + strengthened the reset test to assert the stored hash.
+Next: 30 server tests + e2e 5 passed twice + commit → tick ROADMAP §0 item 2 → LDAP filter search.

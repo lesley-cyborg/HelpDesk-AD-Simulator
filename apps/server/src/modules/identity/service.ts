@@ -516,13 +516,11 @@ export async function resetPassword(
         actor,
         targetId: accountId,
         outcome: "failure",
-        details: { reason: "password-invalid", verification: verificationNote.trim() },
+        details: { reason: check.reason, verification: verificationNote.trim() },
       });
-      throw Object.assign(new Error("New password is invalid"), {
-        statusCode: 400,
-        code: "NEW_PASSWORD_INVALID",
-      });
+        throw policyRejection(check.message);
     }
+     await storePassword(prisma, account, newPassword, clock.now());
   }
   await prisma.directoryObject.update({ where: { id: accountId }, data: { pwdLastSet: 0n } });
   await recordAuditEvent(prisma, {

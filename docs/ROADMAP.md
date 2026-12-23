@@ -7,10 +7,10 @@ ADR before building. Nothing here is "in progress".
 ## 0. Completion backlog (do BEFORE opening new phases)
 
 ### P1b gaps (brief acceptance not yet met)
-- **Password reset + manual unlock** (~2 h) — POST reset (4724, sets pwdLastSet=0,
+- ✅ **Password reset + manual unlock** (~2 h) — DONE —  POST reset (4724, sets pwdLastSet=0,
   identity-verification note required) and POST unlock (4767) in modules/identity;
   UI buttons on the Identity panel; API tests. Reset ≠ change (4723 needs old pw).
-- **Password policy math** (~3 h) — core/password-policy: history 24, max age 42 d,
+- ✅ **Password policy math** (~3 h) — DONE — core/password-policy: history 24, max age 42 d,
   min age 1 d, min length 7, complexity on (real defaults); change (4723) rejects
   with the right reason per rule; hashes stored (FIDELITY: real AD uses NT hashes).
 - **LDAP filter search** (~3 h) — core/ldap-filter: =, &, |, !, *, >=, <=, presence,
