@@ -12,9 +12,6 @@ allowBuilds:
   prisma: true
   esbuild: true
   "@tailwindcss/oxide": true
-  bcrypt: set this to true or false
-
-# Required by pnpm's supply-chain policy for the security-fixed release.
 minimumReleaseAgeExclude:
   - deepmerge-ts@8.0.3
 
