@@ -96,6 +96,7 @@ model DirectoryObject {
   memberOf            GroupMember[]         @relation("MemberOf")
   dcStates            DcObjectState[]
   passwordHistory     PasswordHistory[]
+  tickets             Ticket[]
   auditEvents         AuditEvent[]          @relation("AuditTarget")
   replicationMetadata ReplicationMetadata[]
 
@@ -194,4 +195,29 @@ model PasswordHistory {
   object            DirectoryObject @relation(fields: [directoryObjectId], references: [id], onDelete: Cascade)
 
   @@index([directoryObjectId])
+}
+
+model Ticket {
+  id               Int             @id @default(autoincrement())
+  subject          String
+  description      String
+  status           String          @default("New")
+  priority         String          @default("Medium")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  createdBy        String?
+  assignedTo       String?
+  targetObjectId   String?
+  targetObject     DirectoryObject? @relation(fields: [targetObjectId], references: [id])
+  comments         TicketComment[]
+}
+
+model TicketComment {
+  id         Int      @id @default(autoincrement())
+  ticketId   Int
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  content    String
+  isInternal Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  createdBy  String?
 }

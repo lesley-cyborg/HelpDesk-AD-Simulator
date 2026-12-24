@@ -1,4 +1,11 @@
 import type { DirectoryObject, PrismaClient } from "@prisma/client";
+import {
+  parseFilter,
+  matchesFilter,
+  type LdapFilter,
+  type LdapEntry,
+} from "@hds/core/ldap-filter";
+import { applyScope, type SearchScope, isSearchScope } from "@hds/core/ldap-filter";
 import { UAC } from "@hds/shared";
 import {
   buildDn as buildCoreDn,
@@ -10,6 +17,125 @@ import {
 } from "@hds/core/dn";
 import { createRng } from "@hds/core/rng";
 import type { Clock } from "@hds/core/clock";
+
+// LDAP search endpoint. Pure filter evaluation + scope + attribute selection.
+// Size limit is a hard cap (no paged-results cookies yet).
+const DEFAULT_ATTRIBUTES = ["id", "cn", "objectClass", "dn"] as const;
+const MAX_PAGE_SIZE = 1000;
+
+export interface SearchParams {
+  baseId: string;
+  scope: SearchScope;
+  filter: string;
+  attributes?: string[];
+  sizeLimit?: number;
+}
+
+export interface SearchResult {
+  entries: Record<string, unknown>[];
+  count: number;
+  truncated: boolean;
+}
+
+function toLdapEntry(obj: DirectoryObject, dn: string): LdapEntry {
+  // Build a flat record of string/number attributes for filter matching.
+  // Multi-valued attributes (like objectClass) become arrays.
+  const entry: Record<string, string | number | boolean | null | undefined> = {
+    id: obj.id,
+    objectGUID: obj.objectGUID,
+    objectSid: obj.objectSid,
+    objectClass: obj.objectClass,
+    cn: obj.cn,
+    dn,
+    sAMAccountName: obj.sAMAccountName,
+    userPrincipalName: obj.userPrincipalName,
+    displayName: obj.displayName,
+    userAccountControl: obj.userAccountControl,
+    department: obj.department,
+    title: obj.title,
+    mail: obj.mail,
+    description: obj.description,
+    protectFromDeletion: obj.protectFromDeletion,
+    isDeleted: obj.isDeleted,
+  };
+  return entry;
+}
+
+export async function searchDirectory(
+  prisma: PrismaClient,
+  params: SearchParams,
+): Promise<SearchResult> {
+  if (!isSearchScope(params.scope)) {
+    throw Object.assign(new Error(`Invalid scope: ${params.scope}`), {
+      statusCode: 400,
+      code: "INVALID_SCOPE",
+    });
+  }
+
+  let filter: LdapFilter;
+  try {
+    filter = parseFilter(params.filter);
+  } catch (error) {
+    throw Object.assign(new Error(`Invalid filter: ${(error as Error).message}`), {
+      statusCode: 400,
+      code: "INVALID_FILTER",
+    });
+  }
+
+  const sizeLimit = Math.min(params.sizeLimit ?? MAX_PAGE_SIZE, MAX_PAGE_SIZE);
+  const requestedAttrs = params.attributes ?? [...DEFAULT_ATTRIBUTES];
+
+  // Load all objects (for scope  DN building). For 191 this is fine; for 100k
+  // we'd need indexes. [SIMPLIFIED]
+  const allObjects = await prisma.directoryObject.findMany({
+    where: { isDeleted: false },
+    include: { domain: true },
+  });
+
+  // Build DN map
+  const dnMap = new Map<string, string>();
+  for (const obj of allObjects) {
+    const parts: string[] = [];
+    let current: DirectoryObject | null = obj;
+    while (current) {
+      if (current.objectClass === "domain") {
+        parts.unshift(`DC=${current.cn}`);
+      } else {
+        const type = current.objectClass === "ou" ? "OU" : "CN";
+        parts.unshift(`${type}=${current.cn}`);
+      }
+      current = current.parentId ? allObjects.find((o) => o.id === current!.parentId) ?? null : null;
+    }
+    dnMap.set(obj.id, parts.join(","));
+  }
+
+  // Apply scope
+  const scoped = applyScope(allObjects, params.baseId, params.scope);
+
+  // Evaluate filter
+  const matched = scoped.filter((obj) => {
+    const dn = dnMap.get(obj.id) ?? "";
+    const entry = toLdapEntry(obj, dn);
+    return matchesFilter(entry, filter);
+  });
+
+  // Project attributes
+  const entries = matched.slice(0, sizeLimit).map((obj) => {
+    const dn = dnMap.get(obj.id) ?? "";
+    const full = toLdapEntry(obj, dn);
+    const projected: Record<string, unknown> = {};
+    for (const attr of requestedAttrs) {
+      if (attr in full) projected[attr] = full[attr];
+    }
+    return projected;
+  });
+
+  return {
+    entries,
+    count: matched.length,
+    truncated: matched.length > sizeLimit,
+  };
+}
 
 // FILETIME conversion mirrors modules/identity (100-ns ticks since 1601-01-01).
 // TODO(password-policy slice): consolidate both into packages/core/clock.

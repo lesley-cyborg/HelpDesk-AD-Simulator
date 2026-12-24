@@ -84,3 +84,9 @@ Append every phase; never delete history.
   complexity on are the real Default Domain Policy values.
 - [VERIFY] Admin reset bypassing history and min age (length/complexity still
   enforced) is our reading of the documented behaviour; confirm on a lab DC.
+- [SIMPLIFIED] LDAP search scope is O(n) over all objects. Real AD uses indexes
+  for large directories; our 191-object dataset is fine.
+- [SIMPLIFIED] Page size 1000 is a hard cap; we return `truncated: true` if the
+  result set exceeds it. Real AD uses paged-results controls with cookies.
+- [ASSUMPTION] Attribute selection defaults to `id`, `cn`, `objectClass`, `dn`.
+  Callers can request specific fields.  

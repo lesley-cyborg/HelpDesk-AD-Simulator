@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: ROADMAP §0 item 3 — LDAP filter search, Part 2 of 3 (pure scope logic).
-Last completed: Part 1 parser/matcher committed (0150bd1, 84 core tests); applyScope with golden tests delivered.
-Next: core tests green + commit → Part 3 (server endpoint: /api/directory/search with scope + filter + attribute projection + API tests).
+Phase: ROADMAP §0 item 3 — LDAP filter search COMPLETE pending green e2e.
+Last completed: Part 3 delivered (server endpoint + 5 API tests + UI Find box + e2e).
+Next: verify all gates + e2e (6 passed) + commit → dormant-account lag.

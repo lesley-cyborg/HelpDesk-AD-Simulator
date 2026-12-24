@@ -10,6 +10,7 @@ import {
   createObject,
   deleteObject,
   getObjectById,
+  searchDirectory,
   getTombstones,
   getTree,
   updateObject,
@@ -71,6 +72,29 @@ export async function buildApp(): Promise<FastifyInstance> {
       throw Object.assign(new Error(`Object not found: ${id}`), { statusCode: 404, code: "NOT_FOUND" });
     }
     return obj;
+  });
+
+  app.post("/api/directory/search", async (request) => {
+    const body = request.body as {
+      baseId?: string;
+      scope?: string;
+      filter?: string;
+      attributes?: string[];
+      sizeLimit?: number;
+    } | null;
+    if (!body || typeof body.baseId !== "string" || typeof body.filter !== "string") {
+      throw Object.assign(new Error("baseId and filter are required"), {
+        statusCode: 400,
+        code: "MISSING_PARAMS",
+      });
+    }
+    return searchDirectory(app.prisma, {
+      baseId: body.baseId,
+      scope: (body.scope as any) ?? "subtree",
+      filter: body.filter,
+      attributes: body.attributes,
+      sizeLimit: body.sizeLimit,
+    });
   });
 
   app.post("/api/domain/objects", async (request, reply) => {

@@ -248,6 +248,82 @@ function ObjectDetailPanel({ objectId }: { objectId: string }) {
   );
 }
 
+interface SearchResult {
+  entries: { id: string; cn: string; objectClass: string; dn: string }[];
+  count: number;
+  truncated: boolean;
+}
+
+function FindBox({ domainRootId }: { domainRootId: string }) {
+  const [query, setQuery] = React.useState("");
+  const [scope, setScope] = React.useState<"base" | "onelevel" | "subtree">("subtree");
+  const search = useMutation({
+    mutationFn: (filter: string) =>
+      apiPost<SearchResult>("/api/directory/search", {
+        baseId: domainRootId,
+        scope,
+        filter,
+      }),
+  });
+
+  return (
+    <div className="rounded border border-slate-700 bg-slate-800/60 p-3">
+      <label className="mb-2 block text-xs font-semibold text-slate-400">
+        LDAP Find
+      </label>
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="(objectClass=user)"
+          className="flex-1 rounded border border-slate-600 bg-slate-900 px-2 py-1 text-sm text-white"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && query.trim()) search.mutate(query.trim());
+          }}
+        />
+        <select
+          value={scope}
+          onChange={(event) => setScope(event.target.value as any)}
+          className="rounded border border-slate-600 bg-slate-900 px-2 py-1 text-sm text-white"
+        >
+          <option value="base">base</option>
+          <option value="onelevel">onelevel</option>
+          <option value="subtree">subtree</option>
+        </select>
+        <button
+          type="button"
+          disabled={search.isPending || !query.trim()}
+          onClick={() => search.mutate(query.trim())}
+          className="rounded bg-slate-700 px-3 py-1 text-sm text-white hover:bg-slate-600 disabled:opacity-50"
+        >
+          Search
+        </button>
+      </div>
+      {search.isPending && <p className="mt-2 text-xs text-slate-400">Searching…</p>}
+      {search.error && (
+        <p className="mt-2 text-xs text-red-400">Error: {String(search.error)}</p>
+      )}
+      {search.data && (
+        <div className="mt-3 max-h-64 overflow-y-auto">
+          <p className="mb-1 text-xs text-slate-400">
+            {search.data.count} result{search.data.count !== 1 ? "s" : ""}
+            {search.data.truncated ? " (truncated)" : ""}
+          </p>
+          <ul className="space-y-1">
+            {search.data.entries.map((entry) => (
+              <li key={entry.id} className="rounded bg-slate-900 p-2 text-xs">
+                <div className="font-semibold text-white">{entry.cn}</div>
+                <div className="text-slate-400">{entry.dn}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DirectoryTree({ selectedId, onSelect }: { selectedId: string | null; onSelect: (id: string) => void }) {
   const { data, isLoading, error } = useQuery<TreeNode>({
     queryKey: ["domain-tree"],
@@ -264,6 +340,7 @@ function DirectoryTree({ selectedId, onSelect }: { selectedId: string | null; on
         </div>
       )}
       {data && <TreeView node={data} selectedId={selectedId} onSelect={onSelect} />}
+      {data && <FindBox domainRootId={data.id} />}
     </section>
   );
 }
@@ -416,10 +493,10 @@ function IdentityLockoutPanel() {
   });
   const reset = useMutation({
     mutationFn: () =>
-            apiPost<{ mustChangePassword: boolean }>(`/api/identity/accounts/${selectedAccountId}/reset`, {
-              verificationNote,
-              ...(newPassword.length > 0 ? { newPassword } : {}),
-            }),
+      apiPost<{ mustChangePassword: boolean }>(`/api/identity/accounts/${selectedAccountId}/reset`, {
+        verificationNote,
+        ...(newPassword.length > 0 ? { newPassword } : {}),
+      }),
     onSuccess: async () => {
       setActionMessage("Password reset (event 4724). User must change it at next logon.");
       setResult(null);
@@ -438,7 +515,6 @@ function IdentityLockoutPanel() {
       await refreshIdentity();
     },
   });
-
 
   if (accounts.isLoading || controllers.isLoading) return <div>Loading identity simulator…</div>;
   if (accounts.error || controllers.error) {
@@ -531,7 +607,7 @@ function IdentityLockoutPanel() {
             aria-label="Identity verification note"
             value={verificationNote}
             onChange={(event) => setVerificationNote(event.target.value)}
-            placeholder="e.g. Verified employee ID  callback to manager"
+            placeholder="e.g. Verified employee ID + callback to manager"
             className="rounded border border-slate-600 bg-slate-900 p-2 text-white"
           />
         </label>
