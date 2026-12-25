@@ -30,19 +30,6 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
   return res.json();
 }
 
-export async function apiPost<T>(path: string, payload: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new ApiError(res.status, body.error?.code ?? "API_ERROR", body.error?.message ?? res.statusText);
-  }
-  return body as T;
-}
-
 export interface DomainRoot {
   dnsName: string;
   netbiosName: string;

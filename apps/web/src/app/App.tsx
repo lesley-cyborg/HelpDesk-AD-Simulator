@@ -249,7 +249,7 @@ function ObjectDetailPanel({ objectId }: { objectId: string }) {
 }
 
 interface SearchResult {
-  entries: { id: string; cn: string; objectClass: string; dn: string }[];
+  entries: { id: string; cn: string; objectClass: string; dn: string; [key: string]: unknown }[];
   count: number;
   truncated: boolean;
 }
@@ -284,7 +284,7 @@ function FindBox({ domainRootId }: { domainRootId: string }) {
         />
         <select
           value={scope}
-          onChange={(event) => setScope(event.target.value as any)}
+          onChange={(event) => setScope(event.target.value as "base" | "onelevel" | "subtree")}
           className="rounded border border-slate-600 bg-slate-900 px-2 py-1 text-sm text-white"
         >
           <option value="base">base</option>

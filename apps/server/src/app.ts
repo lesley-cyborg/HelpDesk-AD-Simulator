@@ -88,14 +88,21 @@ export async function buildApp(): Promise<FastifyInstance> {
         code: "MISSING_PARAMS",
       });
     }
+    const scopeValue = body.scope ?? "subtree";
+    if (scopeValue !== "base" && scopeValue !== "onelevel" && scopeValue !== "subtree") {
+      throw Object.assign(new Error(`Invalid scope: ${scopeValue}`), {
+        statusCode: 400,
+        code: "INVALID_SCOPE",
+      });
+    }
     return searchDirectory(app.prisma, {
       baseId: body.baseId,
-      scope: (body.scope as any) ?? "subtree",
+      scope: scopeValue as "base" | "onelevel" | "subtree",
       filter: body.filter,
       attributes: body.attributes,
       sizeLimit: body.sizeLimit,
     });
-  });
+  })
 
   app.post("/api/domain/objects", async (request, reply) => {
     const obj = await createObject(app.prisma, app.clock, request.body as CreateObjectInput);
