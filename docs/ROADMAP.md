@@ -21,7 +21,7 @@ ADR before building. Nothing here is "in progress".
   stale user as the first scripted incident.
 
 ### P1a UX gaps
-- ADUC Find box, right-hand list columns, status bar (count + current DN),
+- ✅ ADUC Find box, right-hand list columns, status bar (count + current DN),
   properties tabs (General/Account/Member Of/Organization) (~3 h);
   GPO-link-to-CN=Users rejection stub test (with P2a).
 

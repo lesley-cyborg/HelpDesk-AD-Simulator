@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P1a UX gaps — Part 1 of 2 (properties tabs + status bar).
-Last completed: Tabbed object detail panel + fixed status bar with object count and current DN.
-Next: Part 2 = right-hand list view + Find box improvements.
+Phase: P2a Groups & Group Policy — Part 1 of 5 (core groups logic).
+Last completed: §0 backlog cleared; P2a core groups delivered (parser, nesting rules, membership resolution).
+Next: 135 core tests passing + commit → Part 2 (core GPO logic: LSDOU precedence, filtering, evaluation).
