@@ -140,6 +140,7 @@ export const DC_REFRESH_MS = 5 * 60 * 1000;
 
 export function nextRefreshDelayMs(isDomainController: boolean, random: () => number): number {
   if (isDomainController) return DC_REFRESH_MS;
-  const offset = Math.floor(random() * (2 * REFRESH_OFFSET_MS + 1)) - REFRESH_OFFSET_MS;
+  // Maps random [0, 1] to offset [-OFFSET, +OFFSET] exactly.
+  const offset = Math.round((random() * 2 - 1) * REFRESH_OFFSET_MS);
   return REFRESH_BASE_MS + offset;
 }

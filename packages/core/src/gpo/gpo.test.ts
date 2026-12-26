@@ -121,7 +121,9 @@ describe("enablement + version", () => {
       [link("l1", "g-off", "domain"), link("l2", "g-on", "domain", 2, { enabled: false })],
       CHAIN, TOKEN,
     );
-    expect(r.entries.map((e) => e.skipReason)).toEqual(["disabled-gpo", "disabled-link"]);
+    // linkOrder 2 is processed before linkOrder 1 within the same container
+    expect(r.entries.map((e) => e.skipReason)).toEqual(["disabled-link", "disabled-gpo"]);
+
   });
 
   it("carries versionNumber into the RSoP entry", () => {
