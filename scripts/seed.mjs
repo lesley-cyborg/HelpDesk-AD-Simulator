@@ -373,6 +373,31 @@ async function main() {
     }
   }
 
+  // ---- Dormant account for P3b scripted incident ------------------------
+  // [ASSUMPTION] Seeded with a lastLogonTimestamp ~90 days in the past.
+  const dormantUserRid = 2000;
+  const ninetyDaysTicks = BigInt(90 * 24 * 60 * 60 * 1000) * 10_000n;
+  await upsertObject({
+    id: "user-dormant",
+    objectSid: makeSid(dormantUserRid),
+    objectClass: "user",
+    cn: "Dormant User",
+    sAMAccountName: "dormant.user",
+    userPrincipalName: "dormant.user@novatide.local",
+    displayName: "Dormant User",
+    givenName: "Dormant",
+    sn: "User",
+    mail: "dormant.user@novatide.local",
+    department: "Operations",
+    userAccountControl: 512,
+    primaryGroupId: 513,
+    domainId: DOMAIN_ID,
+    parentId: "ou-operations",
+    pwdLastSet: SEED_PWD_LAST_SET - ninetyDaysTicks,
+    lastLogonTimestamp: SEED_PWD_LAST_SET - ninetyDaysTicks,
+  });
+
+
   // ---- Domain controllers + per-DC account state -----------------------
   const domainControllers = [
     { id: "dc-nvt-dc01", name: "NVT-DC01" },

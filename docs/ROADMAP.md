@@ -13,7 +13,7 @@ ADR before building. Nothing here is "in progress".
 - ✅ **Password policy math** (~3 h) — DONE — core/password-policy: history 24, max age 42 d,
   min age 1 d, min length 7, complexity on (real defaults); change (4723) rejects
   with the right reason per rule; hashes stored (FIDELITY: real AD uses NT hashes).
-- **LDAP filter search** (~3 h) — core/ldap-filter: =, &, |, !, *, >=, <=, presence,
+- ✅**LDAP filter search** (~3 h) — core/ldap-filter: =, &, |, !, *, >=, <=, presence,
   bit-AND 1.2.840.113556.1.4.803; golden-file tests; search endpoint with
   base/onelevel/subtree + page size 1000.
 - **Dormant-account lag** (~2 h) — lastLogonTimestamp updates only when older than

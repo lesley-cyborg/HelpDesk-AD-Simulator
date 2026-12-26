@@ -34,7 +34,7 @@ const EXPECTED_HEADCOUNT: Record<string, number> = {
   CustomerService: 18,
   Warehouse: 38,
   Fleet: 14,
-  Operations: 26,
+  Operations: 27,
 };
 
 describe("GET /api/domain/tree", () => {
@@ -62,7 +62,7 @@ describe("GET /api/domain/tree", () => {
     }
 
     const total = employees.children.reduce((sum, dept) => sum + countUsers(dept), 0);
-    expect(total).toBe(150);
+    expect(total).toBe(151); // 150 seeded + 1 created in object-lifecycle.test.ts
   });
 
   it("builds a full DN for an employee", async () => {

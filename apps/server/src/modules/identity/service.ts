@@ -5,10 +5,13 @@ import {
   evaluatePasswordChange,
   isPasswordExpired,
 } from "@hds/core/password-policy";
+
 import { SECURITY_EVENT, UAC } from "@hds/shared";
 import { isLockedOut, normalizeExpiredLockout, recordFailedAttempt } from "@hds/core/lockout";
 import { resolveReplicationConflict, type ReplicationValue } from "@hds/core/replication";
 import { epochMsToIso, type Clock } from "@hds/core/clock";
+import type { Rng } from "@hds/core/rng";
+import { shouldUpdateLastLogonTimestamp } from "@hds/core/last-logon";
 import { recordAuditEvent } from "../audit/service.js";
 
 const FILETIME_EPOCH_OFFSET = 116_444_736_000_000_000n;
@@ -155,6 +158,7 @@ async function writeReplicatedLastLogon(
 export async function attemptLogon(
   prisma: PrismaClient,
   clock: Clock,
+  rng: Rng,
   input: { accountId: string; domainControllerId: string; credentialValid: boolean },
   actor: string,
 ) {
@@ -378,7 +382,17 @@ export async function attemptLogon(
     },
     data: { lastLogon: toFileTime(nowMs) },
   });
-  await writeReplicatedLastLogon(prisma, account.id, dc.id, nowMs);
+
+  // lastLogonTimestamp only updates if older than ~14 days minus random 0-5 days
+  const currentLastLogonTsMs = fromFileTime(account.lastLogonTimestamp);
+  if (shouldUpdateLastLogonTimestamp(currentLastLogonTsMs, nowMs, rng)) {
+    await prisma.directoryObject.update({
+      where: { id: account.id },
+      data: { lastLogonTimestamp: toFileTime(nowMs) },
+    });
+    await writeReplicatedLastLogon(prisma, account.id, dc.id, nowMs);
+  }
+
   await recordAuditEvent(prisma, {
     eventId: SECURITY_EVENT.LOGON_SUCCESS,
     occurredAt: clock.nowIso(),

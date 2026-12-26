@@ -195,7 +195,7 @@ export async function buildApp(): Promise<FastifyInstance> {
         code: "INVALID_LOGON_ATTEMPT",
       });
     }
-    return attemptLogon(app.prisma, app.clock, {
+    return attemptLogon(app.prisma, app.clock, app.rng,  {
       accountId: body.accountId,
       domainControllerId: body.domainControllerId,
       credentialValid: body.credentialValid,
