@@ -28,6 +28,7 @@ import {
   listIdentityAccounts,
   listReplicationMetadata,
 } from "./modules/identity/service.js";
+import { isConditionOp } from "@hds/core/ldap-filter";
 
 
 // Walking skeleton: routes query Prisma directly for now. P1a refactors the
@@ -79,14 +80,39 @@ export async function buildApp(): Promise<FastifyInstance> {
       baseId?: string;
       scope?: string;
       filter?: string;
+      conditions?: unknown;
       attributes?: string[];
       sizeLimit?: number;
     } | null;
-    if (!body || typeof body.baseId !== "string" || typeof body.filter !== "string") {
-      throw Object.assign(new Error("baseId and filter are required"), {
+    if (!body || typeof body.baseId !== "string") {
+       throw Object.assign(new Error("baseId and filter are required"), {
+         statusCode: 400,
+         code: "MISSING_PARAMS",
+       });
+     }
+    const hasFilter = typeof body.filter === "string";
+    const hasConditions = Array.isArray(body.conditions);
+    if (hasFilter === hasConditions) {
+      throw Object.assign(new Error("Provide exactly one of filter or conditions"), {
         statusCode: 400,
-        code: "MISSING_PARAMS",
+        code: "AMBIGUOUS_SEARCH",
       });
+    }
+    if (hasConditions) {
+      for (const row of body.conditions as unknown[]) {
+        const c = row as { field?: unknown; op?: unknown; value?: unknown } | null;
+        if (
+          typeof c !== "object" || c === null ||
+          typeof c.field !== "string" ||
+          !isConditionOp(c.op) ||
+          typeof c.value !== "string"
+        ) {
+          throw Object.assign(new Error("Each condition needs field, op and value"), {
+            statusCode: 400,
+            code: "INVALID_CONDITION",
+          });
+        }
+      }
     }
     const scopeValue = body.scope ?? "subtree";
     if (scopeValue !== "base" && scopeValue !== "onelevel" && scopeValue !== "subtree") {
@@ -98,10 +124,12 @@ export async function buildApp(): Promise<FastifyInstance> {
     return searchDirectory(app.prisma, {
       baseId: body.baseId,
       scope: scopeValue as "base" | "onelevel" | "subtree",
-      filter: body.filter,
-      attributes: body.attributes,
-      sizeLimit: body.sizeLimit,
-    });
+        ...(hasConditions
+          ? { conditions: body.conditions as { field: string; op: "equals"; value: string }[] }
+          : { filter: body.filter }),
+        attributes: body.attributes,
+        sizeLimit: body.sizeLimit,
+      });
   })
 
   app.post("/api/domain/objects", async (request, reply) => {

@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: ROADMAP §0 item 4 — Dormant-account lag, Part 1 of 2 (fixing test expectations after seed change).
-Last completed: dormant user seeded with RID 2000; tests updated to expect 2001 for new objects and 151/27 employees in Operations.
-Next: verify all 35 server tests pass + commit → Part 2 (UI imprecision indicator + dormant account search API).
+Phase: P1a UX gaps — Part 1 of 2 (properties tabs + status bar).
+Last completed: Tabbed object detail panel + fixed status bar with object count and current DN.
+Next: Part 2 = right-hand list view + Find box improvements.

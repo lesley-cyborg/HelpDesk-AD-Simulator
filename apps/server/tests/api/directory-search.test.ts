@@ -96,4 +96,77 @@ describe("LDAP search endpoint", () => {
     expect(body.count).toBeGreaterThan(5);
     expect(body.truncated).toBe(true);
   });
+
+  it("searches via ADUC-style conditions (Custom Search rows)", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/directory/search",
+      payload: {
+        baseId: "obj-domain-root",
+        scope: "subtree",
+        conditions: [{ field: "department", op: "equals", value: "Finance" }],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().count).toBe(10);
+  });
+
+  it("ANDs multiple conditions like the Condition List", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/directory/search",
+      payload: {
+        baseId: "obj-domain-root",
+        scope: "subtree",
+        conditions: [
+          { field: "objectClass", op: "equals", value: "user" },
+          { field: "cn", op: "startsWith", value: "Dormant" },
+        ],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().count).toBe(1);
+  });
+
+  it("rejects supplying both filter and conditions", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/directory/search",
+      payload: {
+        baseId: "obj-domain-root",
+        scope: "subtree",
+        filter: "(objectClass=user)",
+        conditions: [],
+      },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error?.code ?? res.json().code).toBe("AMBIGUOUS_SEARCH");
+  });
+
+  it("rejects a condition whose field name carries metacharacters", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/directory/search",
+      payload: {
+        baseId: "obj-domain-root",
+        scope: "subtree",
+        conditions: [{ field: "cn)", op: "equals", value: "x" }],
+      },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("rejects an unknown condition op", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/directory/search",
+      payload: {
+        baseId: "obj-domain-root",
+        scope: "subtree",
+        conditions: [{ field: "cn", op: "sounds-like", value: "x" }],
+      },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error?.code ?? res.json().code).toBe("INVALID_CONDITION");
+  });
 });

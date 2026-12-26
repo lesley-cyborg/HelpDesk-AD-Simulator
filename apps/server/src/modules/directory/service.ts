@@ -2,6 +2,8 @@ import type { DirectoryObject, PrismaClient } from "@prisma/client";
 import {
   parseFilter,
   matchesFilter,
+  buildConditionFilter,
+  type SearchCondition,
   type LdapFilter,
   type LdapEntry,
 } from "@hds/core/ldap-filter";
@@ -29,6 +31,7 @@ export interface SearchParams {
   filter: string;
   attributes?: string[];
   sizeLimit?: number;
+  condition?: SearchCondition[];
 }
 
 export interface SearchResult {
@@ -74,7 +77,13 @@ export async function searchDirectory(
 
   let filter: LdapFilter;
   try {
-    filter = parseFilter(params.filter);
+    // Exactly one of filter/conditions is enforced by the route; conditions are
+    // the ADUC Custom Search rows, filter is the Advanced tab's raw string.
+    const source =
+      params.conditions !== undefined
+        ? buildConditionFilter(params.conditions)
+        : params.filter ?? "(objectClass=*)";
+    filter = parseFilter(source);
   } catch (error) {
     throw Object.assign(new Error(`Invalid filter: ${(error as Error).message}`), {
       statusCode: 400,

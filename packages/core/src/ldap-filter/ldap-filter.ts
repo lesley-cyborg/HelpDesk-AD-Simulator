@@ -260,3 +260,75 @@ export function compileFilter(input: string): (entry: LdapEntry) => boolean {
   const filter = parseFilter(input);
   return (entry) => matchesFilter(entry, filter);
 }
+
+
+// ---- ADUC "Find Custom Search" condition builder -------------------------
+// The dialog's Field/Condition/Value rows are an authoring UI for an LDAP
+// filter. Building the filter here (server-side) keeps RFC 4515 escaping in
+// one place; the web app never hand-assembles filter strings.
+
+export type ConditionOp =
+  | "startsWith"
+  | "endsWith"
+  | "contains"
+  | "equals"
+  | "notEquals"
+  | "present"
+  | "atLeast"
+  | "atMost";
+
+export const CONDITION_OPS: readonly ConditionOp[] = [
+  "startsWith",
+  "endsWith",
+  "contains",
+  "equals",
+  "notEquals",
+  "present",
+  "atLeast",
+  "atMost",
+] as const;
+
+export function isConditionOp(value: unknown): value is ConditionOp {
+  return typeof value === "string" && (CONDITION_OPS as readonly string[]).includes(value);
+}
+
+export interface SearchCondition {
+  field: string;
+  op: ConditionOp;
+  value: string;
+}
+
+// Attribute names only — never let dialog input inject filter metacharacters.
+const ATTRIBUTE_NAME_RE = /^[A-Za-z][A-Za-z0-9-]*$/;
+
+export function conditionToFilterFragment(condition: SearchCondition): string {
+  if (!ATTRIBUTE_NAME_RE.test(condition.field)) {
+    throw new Error(`Invalid attribute name: ${condition.field}`);
+  }
+  const v = escapeFilterValue(condition.value); // wildcards appended AFTER escaping
+  switch (condition.op) {
+    case "startsWith":
+      return `(${condition.field}=${v}*)`;
+    case "endsWith":
+      return `(${condition.field}=*${v})`;
+    case "contains":
+      return `(${condition.field}=*${v}*)`;
+    case "equals":
+      return `(${condition.field}=${v})`;
+    case "notEquals":
+      return `(!(${condition.field}=${v}))`;
+    case "present":
+      return `(${condition.field}=*)`;
+    case "atLeast":
+      return `(${condition.field}>=${v})`;
+    case "atMost":
+      return `(${condition.field}<=${v})`;
+  }
+}
+
+/** Condition List semantics: all rows ANDed; empty list = match everything. */
+export function buildConditionFilter(conditions: readonly SearchCondition[]): string {
+  if (conditions.length === 0) return "(objectClass=*)";
+  if (conditions.length === 1) return conditionToFilterFragment(conditions[0]!);
+  return `(&${conditions.map((c) => conditionToFilterFragment(c)).join("")})`;
+}

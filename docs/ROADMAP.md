@@ -16,7 +16,7 @@ ADR before building. Nothing here is "in progress".
 - ✅**LDAP filter search** (~3 h) — core/ldap-filter: =, &, |, !, *, >=, <=, presence,
   bit-AND 1.2.840.113556.1.4.803; golden-file tests; search endpoint with
   base/onelevel/subtree + page size 1000.
-- **Dormant-account lag** (~2 h) — lastLogonTimestamp updates only when older than
+- ✅**Dormant-account lag** (~2 h) — lastLogonTimestamp updates only when older than
   ~14 d minus random 0–5 d offset [VERIFY]; UI shows imprecision; seed one ~90-day
   stale user as the first scripted incident.
 
