@@ -254,77 +254,218 @@ interface SearchResult {
   truncated: boolean;
 }
 
-function FindBox({ domainRootId }: { domainRootId: string }) {
-  const [query, setQuery] = React.useState("");
-  const [scope, setScope] = React.useState<"base" | "onelevel" | "subtree">("subtree");
-  const search = useMutation({
-    mutationFn: (filter: string) =>
-      apiPost<SearchResult>("/api/directory/search", {
-        baseId: domainRootId,
-        scope,
-        filter,
-      }),
-  });
+// --- Find Dialog (ADUC Custom Search / Advanced) -------------------------
+ type FindMode = "custom" | "advanced";
+ type ConditionOp = "startsWith" | "endsWith" | "contains" | "equals" | "notEquals" | "present" | "atLeast" | "atMost" | "bitAnd";
+ 
+ interface Condition {
+   id: string;
+   field: string;
+   op: ConditionOp;
+   value: string;
+ }
+ 
+ const FIELDS = [
+   { value: "cn", label: "Name (cn)" },
+   { value: "description", label: "Description" },
+   { value: "department", label: "Department" },
+   { value: "mail", label: "Email (mail)" },
+   { value: "objectClass", label: "Object Class" },
+   { value: "sAMAccountName", label: "Logon Name (sAM)" },
+   { value: "userPrincipalName", label: "User Principal Name" },
+   { value: "userAccountControl", label: "Account Control (UAC)" },
+ ];
+ 
+ const OPS: { value: ConditionOp; label: string }[] = [
+   { value: "contains", label: "contains" },
+   { value: "startsWith", label: "starts with" },
+   { value: "endsWith", label: "ends with" },
+   { value: "equals", label: "is exactly" },
+   { value: "notEquals", label: "is not" },
+   { value: "present", label: "is present (any value)" },
+   { value: "bitAnd", label: "bitwise AND (flags)" },
+   { value: "atLeast", label: "is at least (>=" },
+   { value: "atMost", label: "is at most (<=" },
+ ];
+ 
+ function FindDialog({ domainRootId, onClose, onSelect }: { domainRootId: string; onClose: () => void; onSelect: (id: string) => void }) {
+   const [mode, setMode] = React.useState<FindMode>("custom");
+   const [conditions, setConditions] = React.useState<Condition[]>([]);
+   const [newField, setNewField] = React.useState("cn");
+   const [newOp, setNewOp] = React.useState<ConditionOp>("contains");
+   const [newValue, setNewValue] = React.useState("");
+   const [rawFilter, setRawFilter] = React.useState("(objectClass=user)");
+ 
+   const search = useMutation({
+      mutationFn: (payload: { filter?: string; conditions?: Omit<Condition, "id">[] }) =>
+       apiPost<SearchResult>("/api/directory/search", {
+         baseId: domainRootId,
+         scope: "subtree",
+         ...payload,
+       }),
+   });
+ 
+   const addCondition = () => {
+     if (newOp !== "present" && !newValue.trim()) return;
+     setConditions((prev) => [...prev, { id: crypto.randomUUID(), field: newField, op: newOp, value: newValue.trim() }]);
+     setNewValue("");
+   };
+ 
+   const removeCondition = (id: string) => {
+     setConditions((prev) => prev.filter((c) => c.id !== id));
+   };
+ 
+   const handleFindNow = () => {
+     if (mode === "advanced") {
+       search.mutate({ filter: rawFilter });
+     } else {
+      const payloadConditions = conditions.map(({ field, op, value }) => ({ field, op, value }));
+      search.mutate({ conditions: payloadConditions });
+     }
+   };
+ 
+   const handleClear = () => {
+     setConditions([]);
+     setRawFilter("(objectClass=user)");
+     search.reset();
+   };
+ 
+   return (
+     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+       <div className="flex h-[600px] w-[700px] max-w-full flex-col rounded-lg border border-slate-700 bg-slate-900 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+         {/* Header */}
+         <div className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
+           <h2 className="text-lg font-semibold text-white">Find Users, Contacts, and Groups</h2>
+           <button onClick={onClose} className="text-slate-400 hover:text-white">✕</button>
+         </div>
+ 
+         {/* Tabs */}
+         <div className="flex border-b border-slate-700">
+           <button
+             className={`px-4 py-2 text-sm font-medium ${mode === "custom" ? "border-b-2 border-blue-500 text-blue-400" : "text-slate-400 hover:text-slate-200"}`}
+             onClick={() => setMode("custom")}
+           >
+             Custom Search
+           </button>
+           <button
+             className={`px-4 py-2 text-sm font-medium ${mode === "advanced" ? "border-b-2 border-blue-500 text-blue-400" : "text-slate-400 hover:text-slate-200"}`}
+             onClick={() => setMode("advanced")}
+           >
+             Advanced
+           </button>
+         </div>
+ 
+         {/* Content */}
+         <div className="flex-1 overflow-y-auto p-4">
+           {mode === "custom" ? (
+             <div className="space-y-4">
+               <p className="text-xs text-slate-400">Find items in Active Directory that match all of these conditions:</p>
+               
+               {/* Add Row */}
+               <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
+                 <select value={newField} onChange={(e) => setNewField(e.target.value)} className="rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm text-white">
+                   {FIELDS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                 </select>
+                 <select value={newOp} onChange={(e) => setNewOp(e.target.value as ConditionOp)} className="rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm text-white">
+                   {OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                 </select>
+                 <input
+                   type="text"
+                   value={newValue}
+                   onChange={(e) => setNewValue(e.target.value)}
+                   disabled={newOp === "present"}
+                   placeholder={newOp === "present" ? "(any)" : "Value"}
+                   className="rounded border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm text-white disabled:opacity-50"
+                 />
+                 <button onClick={addCondition} className="rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-500">Add</button>
+               </div>
+ 
+               {/* Condition List */}
+               <div className="min-h-[100px] rounded border border-slate-700 bg-slate-950 p-2">
+                 {conditions.length === 0 ? (
+                   <p className="py-4 text-center text-xs text-slate-500">No conditions added. Click "Add" to build your query.</p>
+                 ) : (
+                   <ul className="space-y-1">
+                     {conditions.map((c) => (
+                       <li key={c.id} className="flex items-center justify-between rounded bg-slate-800 px-2 py-1 text-xs text-slate-300">
+                         <span>
+                           <span className="font-semibold text-white">{FIELDS.find(f => f.value === c.field)?.label}</span>
+                           {" "}
+                           <span className="text-blue-400">{OPS.find(o => o.value === c.op)?.label}</span>
+                           {" "}
+                           {c.op !== "present" && <span className="font-mono text-yellow-300">"{c.value}"</span>}
+                         </span>
+                         <button onClick={() => removeCondition(c.id)} className="text-red-400 hover:text-red-300">✕</button>
+                       </li>
+                     ))}
+                   </ul>
+                 )}
+               </div>
+             </div>
+           ) : (
+             <div className="space-y-2">
+               <p className="text-xs text-slate-400">Enter raw RFC 4515 LDAP filter (e.g., <code className="text-yellow-300">(&(objectClass=user)(department=Finance))</code>):</p>
+               <textarea
+                 value={rawFilter}
+                 onChange={(e) => setRawFilter(e.target.value)}
+                 rows={5}
+                 className="w-full rounded border border-slate-600 bg-slate-950 p-2 font-mono text-sm text-green-300"
+               />
+             </div>
+           )}
+ 
+           {/* Results */}
+           {search.data && (
+             <div className="mt-4 border-t border-slate-700 pt-4">
+               <p className="mb-2 text-xs font-semibold text-slate-400">
+                 {search.data.count} item(s) found {search.data.truncated && <span className="text-red-400">(truncated to {search.data.entries.length})</span>}
+               </p>
+               <div className="max-h-[200px] overflow-y-auto rounded border border-slate-700">
+                 <table className="w-full text-left text-sm">
+                   <thead className="sticky top-0 bg-slate-800 text-xs text-slate-400">
+                     <tr>
+                       <th className="px-3 py-2">Name</th>
+                       <th className="px-3 py-2">Type</th>
+                       <th className="px-3 py-2">DN</th>
+                     </tr>
+                   </thead>
+                   <tbody>
+                     {search.data.entries.map((entry) => (
+                       <tr key={entry.id} onClick={() => { onSelect(entry.id); onClose(); }} className="cursor-pointer border-t border-slate-700 hover:bg-slate-800">
+                         <td className="px-3 py-1.5 font-medium text-white">{entry.cn}</td>
+                         <td className="px-3 py-1.5 text-slate-400">{entry.objectClass}</td>
+                         <td className="px-3 py-1.5 font-mono text-xs text-slate-500">{entry.dn}</td>
+                       </tr>
+                     ))}
+                   </tbody>
+                 </table>
+               </div>
+             </div>
+           )}
+         </div>
+ 
+         {/* Footer */}
+         <div className="flex justify-between border-t border-slate-700 px-4 py-3">
+           <button onClick={handleClear} className="rounded border border-slate-600 px-4 py-1.5 text-sm text-slate-300 hover:bg-slate-800">Clear</button>
+           <div className="flex gap-2">
+             <button onClick={onClose} className="rounded border border-slate-600 px-4 py-1.5 text-sm text-slate-300 hover:bg-slate-800">Close</button>
+             <button
+               onClick={handleFindNow}
+               disabled={search.isPending || (mode === "custom" && conditions.length === 0)}
+               className="rounded bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+             >
+               {search.isPending ? "Searching..." : "Find Now"}
+             </button>
+           </div>
+         </div>
+       </div>
+     </div>
+   );
+ }
 
-  return (
-    <div className="rounded border border-slate-700 bg-slate-800/60 p-3">
-      <label className="mb-2 block text-xs font-semibold text-slate-400">
-        LDAP Find
-      </label>
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="(objectClass=user)"
-          className="flex-1 rounded border border-slate-600 bg-slate-900 px-2 py-1 text-sm text-white"
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && query.trim()) search.mutate(query.trim());
-          }}
-        />
-        <select
-          value={scope}
-          onChange={(event) => setScope(event.target.value as "base" | "onelevel" | "subtree")}
-          className="rounded border border-slate-600 bg-slate-900 px-2 py-1 text-sm text-white"
-        >
-          <option value="base">base</option>
-          <option value="onelevel">onelevel</option>
-          <option value="subtree">subtree</option>
-        </select>
-        <button
-          type="button"
-          disabled={search.isPending || !query.trim()}
-          onClick={() => search.mutate(query.trim())}
-          className="rounded bg-slate-700 px-3 py-1 text-sm text-white hover:bg-slate-600 disabled:opacity-50"
-        >
-          Search
-        </button>
-      </div>
-      {search.isPending && <p className="mt-2 text-xs text-slate-400">Searching…</p>}
-      {search.error && (
-        <p className="mt-2 text-xs text-red-400">Error: {String(search.error)}</p>
-      )}
-      {search.data && (
-        <div className="mt-3 max-h-64 overflow-y-auto">
-          <p className="mb-1 text-xs text-slate-400">
-            {search.data.count} result{search.data.count !== 1 ? "s" : ""}
-            {search.data.truncated ? " (truncated)" : ""}
-          </p>
-          <ul className="space-y-1">
-            {search.data.entries.map((entry) => (
-              <li key={entry.id} className="rounded bg-slate-900 p-2 text-xs">
-                <div className="font-semibold text-white">{entry.cn}</div>
-                <div className="text-slate-400">{entry.dn}</div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function DirectoryTree({ selectedId, onSelect }: { selectedId: string | null; onSelect: (id: string) => void }) {
+  const [findOpen, setFindOpen] = React.useState(false);
   const { data, isLoading, error } = useQuery<TreeNode>({
     queryKey: ["domain-tree"],
     queryFn: () => apiGet<TreeNode>("/api/domain/tree"),
@@ -332,7 +473,18 @@ function DirectoryTree({ selectedId, onSelect }: { selectedId: string | null; on
 
   return (
     <section>
-      <div className="mb-2 text-xs font-semibold tracking-wider text-slate-400">ACTIVE DIRECTORY</div>
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-xs font-semibold tracking-wider text-slate-400">ACTIVE DIRECTORY</span>
+        {data && (
+          <button
+            onClick={() => setFindOpen(true)}
+            className="rounded px-2 py-0.5 text-xs text-blue-400 hover:bg-slate-800"
+            title="Find Custom Search..."
+          >
+            🔍 Find...
+          </button>
+        )}
+      </div>
       {isLoading && <div className="px-2 text-slate-500">Loading directory…</div>}
       {error && (
         <div className="px-2 text-red-400">
@@ -340,7 +492,7 @@ function DirectoryTree({ selectedId, onSelect }: { selectedId: string | null; on
         </div>
       )}
       {data && <TreeView node={data} selectedId={selectedId} onSelect={onSelect} />}
-      {data && <FindBox domainRootId={data.id} />}
+      {data && findOpen && <FindDialog domainRootId={data.id} onClose={() => setFindOpen(false)} onSelect={onSelect} />}
     </section>
   );
 }

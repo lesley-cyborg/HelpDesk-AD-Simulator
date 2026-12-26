@@ -275,7 +275,8 @@ export type ConditionOp =
   | "notEquals"
   | "present"
   | "atLeast"
-  | "atMost";
+  | "atMost"
+  | "bitAnd"; // ADUC Custom Search "bitwise AND" for userAccountControl etc.
 
 export const CONDITION_OPS: readonly ConditionOp[] = [
   "startsWith",
@@ -286,6 +287,7 @@ export const CONDITION_OPS: readonly ConditionOp[] = [
   "present",
   "atLeast",
   "atMost",
+  "bitAnd",
 ] as const;
 
 export function isConditionOp(value: unknown): value is ConditionOp {
@@ -323,6 +325,9 @@ export function conditionToFilterFragment(condition: SearchCondition): string {
       return `(${condition.field}>=${v})`;
     case "atMost":
       return `(${condition.field}<=${v})`;
+    case "bitAnd":
+      // 1.2.840.113556.1.4.803 is LDAP_MATCHING_RULE_BIT_AND
+      return `(${condition.field}:1.2.840.113556.1.4.803:=${v})`;
   }
 }
 

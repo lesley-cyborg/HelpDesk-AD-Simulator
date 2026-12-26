@@ -20,6 +20,7 @@ describe("condition → filter fragment (ADUC Custom Search)", () => {
     expect(frag("present", "")).toBe("(city=*)");
     expect(frag("atLeast", "5")).toBe("(city>=5)");
     expect(frag("atMost", "5")).toBe("(city<=5)");
+    expect(frag("bitAnd", "2")).toBe("(city:1.2.840.113556.1.4.803:=2)");
   });
 
   it("escapes metacharacters but keeps the wildcard unescaped", () => {

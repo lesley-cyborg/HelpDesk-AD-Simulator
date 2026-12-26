@@ -7,21 +7,38 @@ test("LDAP search returns Finance users and disabled users via bit-AND", async (
   const sidebar = page.getByRole("complementary");
   await expect(sidebar.getByText("ACTIVE DIRECTORY")).toBeVisible();
 
-  // Brief acceptance: (&(objectClass=user)(department=Finance))
-  const findBox = sidebar.getByPlaceholder("(objectClass=user)");
-  await findBox.fill("(&(objectClass=user)(department=Finance))");
-  await sidebar.getByRole("button", { name: "Search" }).click();
+  // Open the Find dialog
+  await page.getByRole("button", { name: "🔍 Find..." }).click();
+  const dialog = page.getByRole("dialog").or(page.locator(".fixed.inset-0"));
+  await expect(dialog).toBeVisible();
+
+  // 1. Custom Search: Department is exactly Finance
+  await dialog.getByRole("combobox").first().selectOption("department"); // Field
+  await dialog.getByRole("combobox").nth(1).selectOption("equals");      // Condition
+  await dialog.getByPlaceholder("Value").fill("Finance");                 // Value
+  await dialog.getByRole("button", { name: "Add" }).click();
+  await dialog.getByRole("button", { name: "Find Now" }).click();
+  
+  await expect(dialog.getByText("10 item(s) found")).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "Finance" }).first()).toBeVisible();
   
   // Should show 10 results
-  await expect(sidebar.getByText("10 results")).toBeVisible();
+  await expect(dialog.getByText("10 item(s) found")).toBeVisible();
 
-  // Disabled users via bit-AND: (userAccountControl:1.2.840.113556.1.4.803:=2)
-  await findBox.fill("(userAccountControl:1.2.840.113556.1.4.803:=2)");
-  await sidebar.getByRole("button", { name: "Search" }).click();
-  await expect(sidebar.getByText("2 results")).toBeVisible();
+  // 2. Clear and do a bitwise AND for disabled users
+  await dialog.getByRole("button", { name: "Clear" }).click();
+  await dialog.getByRole("combobox").first().selectOption("userAccountControl");
+  await dialog.getByRole("combobox").nth(1).selectOption("bitAnd");
+  await dialog.getByPlaceholder("Value").fill("2"); // ACCOUNTDISABLE bit
+  await dialog.getByRole("button", { name: "Add" }).click();
+  await dialog.getByRole("button", { name: "Find Now" }).click();
+  
+  await expect(dialog.getByText("2 item(s) found")).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "Guest", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("cell", { name: "krbtgt", exact: true })).toBeVisible();
   
   // Check for Guest and krbtgt in the search results list (not the tree)
-  const searchResults = sidebar.locator("ul.space-y-1").last();
-  await expect(searchResults.getByText("Guest", { exact: true })).toBeVisible();
-  await expect(searchResults.getByText("krbtgt", { exact: true })).toBeVisible();
+  //const searchResults = sidebar.locator("ul.space-y-1").last();
+  //await expect(searchResults.getByText("Guest", { exact: true })).toBeVisible();
+  //await expect(searchResults.getByText("krbtgt", { exact: true })).toBeVisible();
 });
