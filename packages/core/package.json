@@ -11,7 +11,9 @@
     "./replication": "./src/replication/index.ts",
     "./password-policy": "./src/password-policy/index.ts",
     "./ldap-filter": "./src/ldap-filter/index.ts",
-    "./last-logon": "./src/last-logon/index.ts"
+    "./last-logon": "./src/last-logon/index.ts",
+    "./groups": "./src/groups/index.ts",
+    "./gpo": "./src/gpo/index.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

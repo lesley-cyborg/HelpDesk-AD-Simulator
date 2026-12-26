@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & Group Policy — Part 1 of 5 (core groups logic).
-Last completed: §0 backlog cleared; P2a core groups delivered (parser, nesting rules, membership resolution).
-Next: 135 core tests passing + commit → Part 2 (core GPO logic: LSDOU precedence, filtering, evaluation).
+Phase: P2a Groups & GPO — Part 2 of 5 (core GPO precedence engine).
+Last completed: core/groups green + committed (132 tests); core/gpo evaluateRsop (LSDOU, linkOrder, Block vs Enforced, security filtering, versions) + refresh cadence + 14 golden tests delivered.
+Next: 146 core tests + commit → Part 3 (schema Gpo/GpoLink/PSO + seed Default Domain Policy, Default Domain Controllers Policy, admin PSO).
