@@ -35,6 +35,8 @@ model Domain {
   functionalLevel   String             @default("Windows2016")
   objects           DirectoryObject[]
   domainControllers DomainController[]
+  gpos              Gpo[]
+  psos              PasswordSettingsObject[]
 }
 
 // One table for every object class. objectClass discriminator: "domain", "ou",
@@ -55,6 +57,7 @@ model DirectoryObject {
   parent              DirectoryObject?  @relation("ObjectTree", fields: [parentId], references: [id])
   children            DirectoryObject[] @relation("ObjectTree")
   protectFromDeletion Boolean           @default(false)
+  gpoBlockInheritance Boolean           @default(false) // gPOptions bit 1
   isDeleted           Boolean           @default(false)
   deletedAt           DateTime?
   lastKnownDn         String?
@@ -99,6 +102,8 @@ model DirectoryObject {
   tickets             Ticket[]
   auditEvents         AuditEvent[]          @relation("AuditTarget")
   replicationMetadata ReplicationMetadata[]
+  gpoLinks            GpoLink[]                @relation("GpoLinks")
+  psos                PasswordSettingsObject[] @relation("PSOAppliesTo")
 
   // CN is unique within its parent (NULL parent = domain root, always distinct in SQLite).
   @@unique([parentId, cn])
@@ -221,3 +226,72 @@ model TicketComment {
   createdAt  DateTime @default(now())
   createdBy  String?
 }
+
+
+// ---- P2a Group Policy -------------------------------------------------------
+// [SIMPLIFIED] A GPO is its own row, not a DirectoryObject: real AD keeps a
+// container under CN=Policies,CN=System plus SYSVOL files. We store that
+// container DN in gpcPath. Settings/filter are JSON STRINGS (SQLite has no Json
+// type — same pattern as AuditEvent.details). No createdAt/updatedAt: all time
+// in this app comes from the virtual clock, never wall-clock defaults.
+model Gpo {
+  id             String    @id
+  displayName    String
+  description    String?
+  domainId       String
+  domain         Domain    @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  gpcPath        String    @unique
+  versionNumber  Int       @default(1)
+  enabled        Boolean   @default(true)
+  // JSON array of { principalId, permission: "allow" | "deny" }; "[]" = Authenticated Users
+  securityFilter String    @default("[]")
+  // JSON object from the small settings catalog
+  settings       String    @default("{}")
+  links          GpoLink[]
+
+  @@index([domainId])
+}
+
+// Links target a CONTAINER object (domain root or OU) in the DirectoryObject
+// tree. CN=Users / CN=Computers are containers, not OUs — the service rejects
+// links to them (objectClass "container").
+model GpoLink {
+  id          String          @id
+  gpoId       String
+  gpo         Gpo             @relation(fields: [gpoId], references: [id], onDelete: Cascade)
+  containerId String
+  container   DirectoryObject @relation("GpoLinks", fields: [containerId], references: [id], onDelete: Cascade)
+  linkOrder   Int             @default(1)
+  enforced    Boolean         @default(false)
+  enabled     Boolean         @default(true)
+
+  @@unique([gpoId, containerId])
+  @@index([containerId])
+}
+
+// Fine-grained password policy: overrides the domain policy for the users/groups
+// in appliesTo. Lowest precedence wins; precedence is unique per domain.
+// [SIMPLIFIED] durations in MILLISECONDS (core/password-policy consumes ms);
+// real AD stores negative 100-ns FILETIME intervals.
+model PasswordSettingsObject {
+  id                         String            @id
+  displayName                String
+  description                String?
+  domainId                   String
+  domain                     Domain            @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  precedence                 Int
+  minPwdLength               Int               @default(7)
+  pwdHistoryLength           Int               @default(24)
+  maxPwdAgeMs                BigInt
+  minPwdAgeMs                BigInt
+  complexityEnabled          Boolean           @default(true)
+  reversibleEncryption       Boolean           @default(false)
+  lockoutThreshold           Int               @default(0)
+  lockoutDurationMs          BigInt            @default(0)
+  lockoutObservationWindowMs BigInt            @default(0)
+  appliesTo                  DirectoryObject[] @relation("PSOAppliesTo")
+
+  @@unique([domainId, precedence])
+  @@index([domainId])
+}
+

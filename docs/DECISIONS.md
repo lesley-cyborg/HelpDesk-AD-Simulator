@@ -2,6 +2,21 @@
 
 ## 
 
+## ADR: GPO / GpoLink / PSO shape (P2a Part 3)
+- **GPO is its own model**, not a `DirectoryObject` row. ADR-004's single table is
+  for directory objects; GPO attributes would be NULL for every one of them. The
+  real AD container DN is kept in `gpcPath`. [SIMPLIFIED]
+- **`GpoLink.containerId` → `DirectoryObject.id`** so links target the real tree
+  (`obj-domain-root`, `ou-*`). Container-vs-OU rejection stays a service rule.
+- **JSON as `String`** (`securityFilter`, `settings`): SQLite has no Prisma `Json`.
+  Matches the existing `AuditEvent.details` pattern.
+- **PSO durations in ms**, not FILETIME ticks, so `core/password-policy` consumes
+  them directly. [SIMPLIFIED] vs real AD's negative 100-ns intervals.
+- **No `createdAt`/`updatedAt`** on the new models: wall-clock defaults would
+  violate the virtual-clock rule.
+- Hand-written SQL migrations are banned; Prisma generates them. A stray
+  `20260127_gpo_schema` (Postgres syntax, sorted before `init`) was deleted.
+
 ## ADR-010 (Accepted 2026-12-20) — P1b identity and replication
 - Lab lockout policy: 5 failures, 30-minute observation window, 30-minute lockout.
   This is a user-selected training policy, not a claim about a Windows default.

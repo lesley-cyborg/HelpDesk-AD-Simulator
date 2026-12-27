@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & GPO — Part 2 of 5 (core GPO precedence engine).
-Last completed: core/groups green + committed (132 tests); core/gpo evaluateRsop (LSDOU, linkOrder, Block vs Enforced, security filtering, versions) + refresh cadence + 14 golden tests delivered.
-Next: 146 core tests + commit → Part 3 (schema Gpo/GpoLink/PSO + seed Default Domain Policy, Default Domain Controllers Policy, admin PSO).
+Phase: P2a Groups & GPO — Part 3a (schema repair + Gpo/GpoLink/PSO migration).
+Last completed: Parts 1-2 committed (e86dbd3, 145 core tests); removed hallucinated OU/User models, Postgres migration and ticks-helpers.js; schema now references DirectoryObject.
+Next: validate + migrate + 145/35 green → Part 3b (seed Default Domain Policy, Default DC Policy, admin PSO + Administrator→Domain Admins membership).

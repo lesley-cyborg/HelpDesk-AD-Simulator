@@ -3,9 +3,9 @@ import {
   parseFilter,
   matchesFilter,
   buildConditionFilter,
-  type SearchCondition,
   type LdapFilter,
   type LdapEntry,
+  type SearchCondition,
 } from "@hds/core/ldap-filter";
 import { applyScope, type SearchScope, isSearchScope } from "@hds/core/ldap-filter";
 import { UAC } from "@hds/shared";
@@ -28,10 +28,10 @@ const MAX_PAGE_SIZE = 1000;
 export interface SearchParams {
   baseId: string;
   scope: SearchScope;
-  filter: string;
+  filter?: string;
+  conditions?: SearchCondition[];
   attributes?: string[];
   sizeLimit?: number;
-  condition?: SearchCondition[];
 }
 
 export interface SearchResult {
@@ -77,8 +77,9 @@ export async function searchDirectory(
 
   let filter: LdapFilter;
   try {
-    // Exactly one of filter/conditions is enforced by the route; conditions are
-    // the ADUC Custom Search rows, filter is the Advanced tab's raw string.
+    // Exactly one of filter/conditions is enforced by the route. Conditions are
+    // the ADUC Custom Search rows; filter is the Advanced tab's raw string.
+    // The builder runs INSIDE the try so core's validation errors become 400.
     const source =
       params.conditions !== undefined
         ? buildConditionFilter(params.conditions)
