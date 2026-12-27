@@ -69,6 +69,6 @@
    - ✅ PSO overrides domain policy  
 
 ## Resume note
-Phase: P2a Groups & GPO — Part 5b (RSoP view + gpupdate UI + phase close).
-Last completed: Part 4b green at 685fb87; GroupPolicyPanel + 3 acceptance e2e + phase docs delivered.
-Next: 9 e2e + commit → P2a DONE, open P2b.
+Phase: P2a Groups & GPO — final e2e fix.
+Last completed: RSoP panel, gpupdate UI, PSO precedence all wired; 68 server / 145 core tests green; 3 e2e tests need selector fix.
+Next: 9 e2e passing + commit → P2a DONE, open P2b.
