@@ -88,3 +88,4 @@ WMI/loopback, Recycle Bin restore, CSAT, CSV import, real read-only LDAP facade.
 - Dedupe tests/api/object-lifecycle.test.ts vs directory-mutations.test.ts
   (overlapping coverage; keep the richer one).
 - eslint-plugin-react-hooks; shadcn/ui vendored into components/ui; dark-mode toggle.
+- GPO authoring UI + group-membership editor (P2a acceptance covered by API tests).

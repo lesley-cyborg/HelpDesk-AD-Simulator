@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & GPO — Part 5a (gpupdate timer + effective-policy endpoint + UI hint fix).
-Last completed: Part 4c committed (be2e6b3); all four P2a acceptance criteria pass in tests (62 server / 145 core / 6 e2e).
-Next: 68 server tests + commit → Part 5b (RSoP/gpresult view, P2a acceptance e2e, demo script, phase-end docs).
+Phase: P2a Groups & GPO — Part 5b (RSoP view + gpupdate UI + phase close).
+Last completed: Group Policy section, RSoP table, gpupdate /force, 3 acceptance e2e, docs/phases/P2a.md demo script.
+Next: 68 server / 145 core / 9 e2e green + commit → P2a DONE; open P2b (delegation, tiering, AdminSDHolder).

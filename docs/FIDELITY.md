@@ -159,7 +159,17 @@ Append every phase; never delete history.
 - Fixed gap: the Identity panel showed a hard-coded "min length 7"; it now
   renders the resolved policy and names its source (PSO vs Default Domain Policy).
 
-  
-    
+## P2a Part 5b — RSoP view + gpupdate
+- Real: gpresult/RSoP lists applied GPOs in precedence order and reports why others
+  were excluded. Simulated: same, with skipReason ∈ blocked | denied | not-allowed |
+  disabled-gpo | disabled-link. Divergence: no per-setting merge view (catalog is small).
+- Real: gpupdate /force reapplies all settings. [SIMPLIFIED] we report reappliedAll
+  but do not track per-setting change detection.
+- [ASSUMPTION] DC detection for the 5-min cadence = ancestor chain contains
+  ou-domain-controllers; DC computer objects are not seeded as DirectoryObjects.
+- Known gap: the properties sheet's Member Of tab is still the P1a stub; the data
+  is available at /api/groups/member-of/:objectId and will be wired in a later slice.  
+
+
 
 

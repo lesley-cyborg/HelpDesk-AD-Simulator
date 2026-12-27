@@ -81,3 +81,4 @@
 - P3a: ITIL incident vs request vs problem; SLA pause-on-hold semantics.
   Each item: confirm against Microsoft docs / real behavior, then move to Verified.
 - PSO ranking: direct-user link beats group link; lowest precedence within a link type
+- Enforced-vs-enforced across levels: we process the deeper link last. Confirm on a lab DC."
