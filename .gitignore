@@ -13,6 +13,7 @@ playwright-report/
 !.env.example
 
 # local SQLite databases (migrations ARE committed, data files are not)
+apps/server/prisma/prisma/*.db
 apps/server/prisma/*.db
 apps/server/prisma/*.db-journal
 
@@ -20,4 +21,4 @@ apps/server/prisma/*.db-journal
 *.log
 .DS_Store
 Thumbs.db
-.vscode/
+.vscode/apps/server/prisma/prisma/
