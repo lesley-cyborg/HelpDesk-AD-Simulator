@@ -397,6 +397,70 @@ async function main() {
     lastLogonTimestamp: SEED_PWD_LAST_SET - ninetyDaysTicks,
   });
 
+  // ---- P2b: Tiered Admin Accounts ----------------------------------------
+  // Tier 0: Enterprise/Domain Admins. Tier 1: Help Desk. Tier 2: Workstation admins.
+  await upsertObject({
+    id: "user-tier0-admin",
+    objectSid: makeSid(2001),
+    objectClass: "user",
+    cn: "Tier0 Admin",
+    sAMAccountName: "tier0.admin",
+    userPrincipalName: "tier0.admin@novatide.local",
+    displayName: "Tier0 Admin",
+    userAccountControl: 66048, // NORMAL_ACCOUNT | DONT_EXPIRE_PASSWORD
+    pwdLastSet: SEED_PWD_LAST_SET,
+    primaryGroupId: 513,
+    domainId: DOMAIN_ID,
+    parentId: "ou-admin-tier0",
+    tier: 0,
+    adminCount: 1, // Protected by AdminSDHolder
+  });
+
+  await upsertObject({
+    id: "user-hd-tier1",
+    objectSid: makeSid(2002),
+    objectClass: "user",
+    cn: "Help Desk Tier1",
+    sAMAccountName: "hd.tier1",
+    userPrincipalName: "hd.tier1@novatide.local",
+    displayName: "Help Desk Tier1",
+    userAccountControl: 66048,
+    pwdLastSet: SEED_PWD_LAST_SET,
+    primaryGroupId: 513,
+    domainId: DOMAIN_ID,
+    parentId: "ou-admin-tier1",
+    tier: 1,
+  });
+
+  // P2b: Delegate reset/unlock to hd-tier1 on the Finance OU
+  const financeOU = await prisma.directoryObject.findUnique({ where: { id: "ou-finance" } });
+  if (financeOU) {
+    await prisma.accessControlEntry.upsert({
+      where: { id: "ace-hd-tier1-finance-reset" },
+      update: {},
+      create: {
+        id: "ace-hd-tier1-finance-reset",
+        principalId: "user-hd-tier1",
+        right: "resetPassword",
+        scopeObjectId: "ou-finance",
+        inherits: true,
+        deny: false,
+      },
+    });
+    await prisma.accessControlEntry.upsert({
+      where: { id: "ace-hd-tier1-finance-unlock" },
+      update: {},
+      create: {
+        id: "ace-hd-tier1-finance-unlock",
+        principalId: "user-hd-tier1",
+        right: "unlockAccount",
+        scopeObjectId: "ou-finance",
+        inherits: true,
+        deny: false,
+      },
+    });
+  }
+
 
   // ---- Domain controllers + per-DC account state -----------------------
   const domainControllers = [

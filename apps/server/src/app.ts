@@ -35,6 +35,8 @@ import { createGpoLink, getRsop, gpUpdate, listGpoLinks, resolveEffectivePasswor
   listMemberOf,
   removeGroupMember,
 } from "./modules/directory/groups.service.js";
+import { createAce, deleteAce, listAces } from "./modules/directory/delegation-service.js";
+
 
 
 // Walking skeleton: routes query Prisma directly for now. P1a refactors the
@@ -371,6 +373,40 @@ export async function buildApp(): Promise<FastifyInstance> {
       force: body.force === true,
       random: () => app.rng.next(),
     });
+  });  
+
+  app.get("/api/delegation/aces/:scopeObjectId", async (request) => {
+    const { scopeObjectId } = request.params as { scopeObjectId: string };
+    return listAces(app.prisma, scopeObjectId);
+  });
+
+  app.post("/api/delegation/aces", async (request, reply) => {
+    const body = request.body as {
+      principalId?: string;
+      right?: string;
+      scopeObjectId?: string;
+      inherits?: boolean;
+      deny?: boolean;
+    } | null;
+    if (!body || !body.principalId || !body.right || !body.scopeObjectId) {
+      throw Object.assign(new Error("principalId, right, and scopeObjectId are required"), {
+        statusCode: 400,
+        code: "INVALID_ACE_REQUEST",
+      });
+    }
+    const ace = await createAce(app.prisma, {
+      principalId: body.principalId,
+      right: body.right,
+      scopeObjectId: body.scopeObjectId,
+      inherits: body.inherits,
+      deny: body.deny,
+    });
+    return reply.code(201).send(ace);
+  });
+
+  app.delete("/api/delegation/aces/:aceId", async (request) => {
+    const { aceId } = request.params as { aceId: string };
+    return deleteAce(app.prisma, aceId);
   });  
   
   return app;

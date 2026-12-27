@@ -79,6 +79,7 @@ model DirectoryObject {
   lastLogonTimestamp BigInt @default(0)
   primaryGroupId     Int    @default(513)
   adminCount         Int?
+  tier               Int?    // 0, 1, 2 for P2b tiering model; null = standard user
 
   // User attributes
   givenName  String?
@@ -102,6 +103,7 @@ model DirectoryObject {
   tickets             Ticket[]
   auditEvents         AuditEvent[]          @relation("AuditTarget")
   replicationMetadata ReplicationMetadata[]
+  aces                AccessControlEntry[]  @relation("AceScope")
   gpoLinks            GpoLink[]                @relation("GpoLinks")
   psos                PasswordSettingsObject[] @relation("PSOAppliesTo")
 
@@ -294,4 +296,21 @@ model PasswordSettingsObject {
   @@unique([domainId, precedence])
   @@index([domainId])
 }
+
+
+// P2b: OU-scoped delegation (ACEs).
+model AccessControlEntry {
+  id             String          @id @default(uuid())
+  principalId    String          // user or group ID granted/denied the right
+  right          String          // "resetPassword", "unlockAccount", etc.
+  scopeObjectId  String          // OU or Domain root
+  scopeObject    DirectoryObject @relation("AceScope", fields: [scopeObjectId], references: [id], onDelete: Cascade)
+  inherits       Boolean         @default(true)
+  deny           Boolean         @default(false)
+
+  @@index([scopeObjectId])
+  @@index([principalId])
+}
+
+
 

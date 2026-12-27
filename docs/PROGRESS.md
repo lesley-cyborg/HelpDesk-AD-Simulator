@@ -69,6 +69,6 @@
    - ✅ PSO overrides domain policy  
 
 ## Resume note
-Phase: P2a Groups & GPO — final e2e fix.
-Last completed: RSoP panel, gpupdate UI, PSO precedence all wired; 68 server / 145 core tests green; 3 e2e tests need selector fix.
-Next: 9 e2e passing + commit → P2a DONE, open P2b.
+Phase: P2b Delegation, tiering, protected accounts — Part 2 (Schema + Seed + ACE API).
+Last completed: P2a closed at 39dc898 (9 e2e, 68 server, 145 core). P2b Part 1 committed at 67e9f74 (157 core).
+Next: migrate + seed 194 objects + 72 server tests + commit → Part 3 (wire delegation into identity endpoints + SDProp clock sweep).
