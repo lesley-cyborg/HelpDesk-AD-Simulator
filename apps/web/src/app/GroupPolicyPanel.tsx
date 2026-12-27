@@ -79,9 +79,9 @@ export function GroupPolicyPanel() {
 
       <div className="grid gap-4 rounded border border-slate-700 bg-slate-800/60 p-4 sm:grid-cols-2">
         <label className="grid gap-1 text-sm text-slate-300">
-          Target account
+          Policy target
           <select
-            aria-label="Target account"
+            aria-label="Policy target"
             className="rounded border border-slate-600 bg-slate-900 p-2 text-white"
             value={selectedAccountId}
             onChange={(event) => {
@@ -100,6 +100,7 @@ export function GroupPolicyPanel() {
           <label className="flex items-center gap-2 text-sm text-slate-300">
             <input
               type="checkbox"
+              aria-label="/force"
               checked={force}
               onChange={(event) => setForce(event.target.checked)}
               className="rounded"
