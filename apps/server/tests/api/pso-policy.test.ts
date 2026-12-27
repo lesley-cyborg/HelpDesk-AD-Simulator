@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../src/app.js";
@@ -7,6 +8,10 @@ const DOMAIN_ID = "domain-novatide";
 const ADMIN = "user-administrator";
 const NOTE = "Verified employee ID and manager callback";
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Administrator is a persistent seeded account and change (4723) enforces
+// history, so a fixed password would collide on the second run. Unique per run:
+// 19 chars, 4 character categories, contains no token of "Administrator".
+const COMPLIANT_PASSWORD = `Str0ng!${randomUUID().slice(0, 8)}Pass`;
 
 let app: FastifyInstance;
 const extraPsoIds: string[] = [];
@@ -62,7 +67,7 @@ describe("P2a PSO precedence", () => {
   });
 
   it("accepts a compliant 17-char password for Administrator", async () => {
-    const res = await change("Str0ng!Passphrase");
+    const res = await change(COMPLIANT_PASSWORD);
     expect(res.statusCode, res.body).toBe(200);
   });
 
