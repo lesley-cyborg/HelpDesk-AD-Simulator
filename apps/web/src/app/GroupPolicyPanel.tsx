@@ -130,9 +130,9 @@ export function GroupPolicyPanel() {
               : "Applied changed settings."}
           </p>
           <p className="mt-1 text-emerald-200" data-testid="gpupdate-refresh">
-            Next background refresh{" "}
+            Next background refresh in{" "}
             <span className="font-mono">
-              in {Math.round(gpupdateResult.nextRefreshMs / 60000)} min
+              {Math.round(gpupdateResult.nextRefreshMs / 60000)} min
             </span>
             {gpupdateResult.isDomainController
               ? " (DC cadence: 5 min)"

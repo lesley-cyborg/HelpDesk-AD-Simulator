@@ -19,8 +19,8 @@ test("gpupdate reports the 90 +/- 30 min client refresh cadence", async ({ page 
   await panel.getByLabel("Policy target").selectOption("user-1000");
   await panel.getByRole("button", { name: "Run gpupdate" }).click();
 
-  // The result banner uses data-testid="gpupdate-message"
-  const refresh = panel.getByTestId("gpupdate-message");
+  // The refresh time is in the element with data-testid="gpupdate-refresh"
+  const refresh = panel.getByTestId("gpupdate-refresh");
   await expect(refresh).toBeVisible();
   const text = (await refresh.textContent()) ?? "";
   const minutes = Number(/in (\d+) min/.exec(text)?.[1] ?? "0");
