@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & GPO — Part 3b (seed default GPOs + privileged PSO).
-Last completed: Part 3a committed (a946414); seed block + 6 fixture tests delivered against the real upsertObject/DOMAIN_ID helpers.
-Next: seed idempotency + 46 server tests + commit → Part 4 (RSoP endpoint, container-link rejection, PSO precedence in the password path).
+Phase: P2a Groups & GPO — Part 4a (RSoP endpoint + GPO link creation/rejection).
+Last completed: Part 3b committed (0fc9746; 46 server / 145 core, seed idempotent); gpo-service + 3 routes + 5 RSoP acceptance tests delivered.
+Next: 51 server tests + commit → Part 4b (group membership API with nesting rejection, PSO precedence in the password path, gpupdate timer).

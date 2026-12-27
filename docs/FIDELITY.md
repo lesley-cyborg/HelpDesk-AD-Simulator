@@ -110,4 +110,19 @@ Append every phase; never delete history.
 - [SIMPLIFIED] PSO lockout values mirror the domain lab policy; PSO enforcement
   in the bind/password path is wired in Part 4, not yet active.
   
-    
+## P2a Part 4a — RSoP endpoint + GPO links
+- Real: GPOs link to Site/Domain/OU only; containers (CN=Users, CN=Computers) are
+  not linkable. Simulated: `createGpoLink` rejects non-domain/non-OU targets with
+  409 CONTAINER_NOT_LINKABLE. Divergence: sites not modelled until P2c/P6.
+- Real: Block Inheritance blocks all ancestor links, including Default Domain
+  Policy; Enforced overrides it and is processed last. Simulated: identical,
+  via core/gpo `evaluateRsop`. Divergence: none.
+- Real: security filtering needs Read + Apply for the target's token.
+  [SIMPLIFIED] one allow/deny list; deny beats allow; empty list = Authenticated
+  Users. Token = object id + effective groups (incl. primary group).
+- [ASSUMPTION] RSoP is computed for user/computer objects only; other classes
+  return 400 RSOP_TARGET_INVALID.
+- [SIMPLIFIED] ancestor chain uses one query per level (depth ≤ 5 here); a real
+  directory would use an indexed ancestry lookup.
+
+

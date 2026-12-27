@@ -29,6 +29,7 @@ import {
   listReplicationMetadata,
 } from "./modules/identity/service.js";
 import { isConditionOp } from "@hds/core/ldap-filter";
+import { createGpoLink, getRsop, listGpoLinks } from "./modules/directory/gpo-service.js";
 
 
 // Walking skeleton: routes query Prisma directly for now. P1a refactors the
@@ -277,6 +278,49 @@ export async function buildApp(): Promise<FastifyInstance> {
     const { accountId } = request.query as { accountId?: string };
     const metadata = await listReplicationMetadata(app.prisma, accountId);
     return metadata.map((row) => ({ ...row, originatingTime: row.originatingTime.toString() }));
+  });
+
+  app.get("/api/gpo/rsop/:objectId", async (request) => {
+    const { objectId } = request.params as { objectId: string };
+    return getRsop(app.prisma, objectId);
+  });
+
+  app.get("/api/gpo/links", async (request) => {
+    const { containerId } = request.query as { containerId?: string };
+    return listGpoLinks(app.prisma, containerId);
+  });
+
+  app.post("/api/gpo/links", async (request, reply) => {
+    const body = request.body as {
+      gpoId?: unknown;
+      containerId?: unknown;
+      linkOrder?: unknown;
+      enforced?: unknown;
+      enabled?: unknown;
+    } | null;
+    if (!body || typeof body.gpoId !== "string" || typeof body.containerId !== "string") {
+      throw Object.assign(new Error("gpoId and containerId are required"), {
+        statusCode: 400,
+        code: "INVALID_LINK_REQUEST",
+      });
+    }
+    if (body.linkOrder !== undefined && typeof body.linkOrder !== "number") {
+      throw Object.assign(new Error("linkOrder must be a number"), { statusCode: 400, code: "INVALID_LINK_REQUEST" });
+    }
+    if (body.enforced !== undefined && typeof body.enforced !== "boolean") {
+      throw Object.assign(new Error("enforced must be a boolean"), { statusCode: 400, code: "INVALID_LINK_REQUEST" });
+    }
+    if (body.enabled !== undefined && typeof body.enabled !== "boolean") {
+      throw Object.assign(new Error("enabled must be a boolean"), { statusCode: 400, code: "INVALID_LINK_REQUEST" });
+    }
+    const link = await createGpoLink(app.prisma, {
+      gpoId: body.gpoId,
+      containerId: body.containerId,
+      ...(typeof body.linkOrder === "number" ? { linkOrder: body.linkOrder } : {}),
+      ...(typeof body.enforced === "boolean" ? { enforced: body.enforced } : {}),
+      ...(typeof body.enabled === "boolean" ? { enabled: body.enabled } : {}),
+    });
+    return reply.code(201).send(link);
   });
   
   return app;
