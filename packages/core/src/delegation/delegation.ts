@@ -106,7 +106,7 @@ export function ridOf(objectSid: string): number {
 
 /** SDProp overwrites adminCount to 1; the ACL replacement is modelled by
  *  putting the object into DelegationContext.protectedObjectIds. */
-export function applySdProp(_previousAdminCount: number | null): number {
+export function applySdProp(): number {
   return 1;
 }
 

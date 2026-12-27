@@ -84,8 +84,7 @@ describe("SDProp cadence and stamping", () => {
   });
 
   it("stamps adminCount to 1", () => {
-    expect(applySdProp(null)).toBe(1);
-    expect(applySdProp(0)).toBe(1);
+    expect(applySdProp()).toBe(1);
   });
 
   it("parses RIDs from SIDs", () => {
