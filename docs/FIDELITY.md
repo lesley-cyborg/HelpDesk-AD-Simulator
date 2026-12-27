@@ -170,6 +170,17 @@ Append every phase; never delete history.
 - Known gap: the properties sheet's Member Of tab is still the P1a stub; the data
   is available at /api/groups/member-of/:objectId and will be wired in a later slice.  
 
-
+## P2b: Groups & Group Policy
+- **groupType bitmask**: Security (bit 31)  scope (bits 0–3: Global=2, Domain Local=4, Universal=8)
+- **Nesting rules**: AGDLP (Accounts → Global → Domain Local → Permissions)
+- **Effective membership**: Recursive resolution with cycle detection
+- **LSDOU precedence**: Local → Site → Domain → OU (OU wins)
+- **Link order**: Lower number = higher precedence within a container
+- **Block Inheritance**: Stops parent GPOs from applying
+- **Enforced**: Overrides Block Inheritance (processed last)
+- **Security filtering**: deny beats allow; empty filter = Authenticated Users
+- **PSO precedence**: Lowest number wins; direct user link beats group link
+- **Refresh cadence**: 90 ± 30 min (clients/servers), 5 min (DCs)
+- **gpupdate /force**: Reapplies all settings, not just changed
 
 

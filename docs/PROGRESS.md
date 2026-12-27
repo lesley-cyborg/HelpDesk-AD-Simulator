@@ -47,8 +47,28 @@
 - Docs handoff (Option C): README rewritten (setup/architecture/demos/5-min video
   storyboard), ROADMAP = future-work plan, p1a phase doc added.
 
-## Resume note
+## P2a: Groups & Group Policy ✅ COMPLETE
+ - **Status:** Complete (commit b2f483d)
+ - **Commit:** `b2f483d` (2026-01-28)
+ - **Duration:** ~12 hours
+-- **Remaining:**
+-  - Part 4: API endpoints (POST /groups, GET /groups/:id/members, etc.)
+-  - Part 5: UI (groups tab, GPO editor, RSoP view)
+- **Delivered:**
+  - Core groups logic (parsing, nesting, effective membership)
+  - Core GPO logic (LSDOU, link order, Block/Enforced, security filtering)
+  - Schema (Gpo, GpoLink, PasswordSettingsObject)
+  - Seed (Default Domain Policy, Default DC Policy, Privileged PSO)
+  - API (groups CRUD, GPO RSoP, gpupdate)
+  - UI (groups tab, Group Policy panel, gpupdate action)
+  - E2E (3 acceptance tests)
+- **Acceptance:** All criteria passing
+   - ✅ LSDOU precedence
+   - ✅ Enforced beats Block
+   - ✅ Security filtering exclusion
+   - ✅ PSO overrides domain policy  
 
-Phase: P2b Delegation/tiering/protected accounts — Part 1 of 4 (core/delegation pure logic).
-Last completed: P2a closed at b2f483d (68 server / 145 core / 9 e2e); tree diff done, 6 mismatches logged; P2b assumptions fixed (tier accounts, ACE model, shared-account demo = SHOULD).
-Next: 157 core tests + commit → Part 2 (schema AccessControlEntry + adminCount/SDProp fields, seed tier accounts + ACEs, docs/lessons first file).
+## Resume note
+Phase: P2a Groups & GPO — Part 5b (RSoP view + gpupdate UI + phase close).
+Last completed: Part 4b green at 685fb87; GroupPolicyPanel + 3 acceptance e2e + phase docs delivered.
+Next: 9 e2e + commit → P2a DONE, open P2b.

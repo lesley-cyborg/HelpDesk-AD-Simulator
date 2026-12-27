@@ -1,5 +1,6 @@
 import React from "react";
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { GroupPolicyPanel } from "./GroupPolicyPanel.js";
 import { queryClient } from "../lib/query.js";
 import { apiGet, apiPost, getDomainObject, type DomainRoot, type ObjectDetail } from "../lib/api.js";
 

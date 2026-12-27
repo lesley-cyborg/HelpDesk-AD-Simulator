@@ -41,3 +41,46 @@ test("a PSO overrides the domain password policy for a privileged account", asyn
   await expect(panel.getByTestId("policy-hint")).toContainText("Default Domain Policy");
   await expect(panel.getByTestId("policy-hint")).toContainText("min length 7");
 });
+
+test.describe("P2a Group Policy acceptance", () => {
+  test("RSoP shows applied GPOs in LSDOU order", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Group Policy" }).click();
+    
+    const panel = page.getByTestId("group-policy-panel");
+    await expect(panel).toBeVisible();
+    
+    await panel.getByLabel("Target account").selectOption("user-administrator");
+    
+    const rsopTable = panel.getByTestId("rsop-table");
+    await expect(rsopTable).toBeVisible();
+    await expect(rsopTable).toContainText("Default Domain Policy");
+  });
+
+  test("gpupdate runs without force", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Group Policy" }).click();
+    
+    const panel = page.getByTestId("group-policy-panel");
+    await panel.getByLabel("Target account").selectOption("user-administrator");
+    await panel.getByRole("button", { name: "Run gpupdate" }).click();
+    
+    await expect(panel.getByTestId("gpupdate-message")).toContainText("gpupdate:");
+    await expect(panel.getByTestId("gpupdate-message")).toContainText("Applied changed settings");
+  });
+
+  test("gpupdate /force re applies all settings", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Group Policy" }).click();
+    
+    const panel = page.getByTestId("group-policy-panel");
+    await panel.getByLabel("Target account").selectOption("user-administrator");
+    await panel.getByLabel("/force").check();
+    await panel.getByRole("button", { name: "Run gpupdate" }).click();
+    
+    await expect(panel.getByTestId("gpupdate-message")).toContainText("gpupdate /force:");
+    await expect(panel.getByTestId("gpupdate-message")).toContainText("Reapplied all settings");
+  });
+});
+
+

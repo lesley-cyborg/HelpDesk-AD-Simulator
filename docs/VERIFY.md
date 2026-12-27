@@ -16,6 +16,17 @@
   `pnpm audit --audit-level high` (no advisories).
   Revisit when Prisma updates @prisma/config (prisma/orm#30052).
 
+## P2a: Groups & Group Policy
+- [ ] Open Group Policy panel
+- [ ] Select Administrator → RSoP shows Default Domain Policy
+- [ ] Run gpupdate → success message with refresh time
+- [ ] Run gpupdate /force → "Reapplied all settings"
+- [ ] Select regular user → RSoP shows same GPOs
+- [ ] Open user properties → Groups tab → Member Of shows Domain Users
+- [ ] Try to add Domain Admins to Domain Local group → rejected (AGDLP)
+- [ ] Check password policy hint → Administrator shows "14 characters" (PSO)
+- [ ] Check password policy hint → regular user shows "7 characters" (domain default)
+
 ## P2a Part 3b — to confirm on Microsoft Learn / a lab DC
 - Default Domain Policy GUID {31B2F340-016D-11D2-945F-00C04FB984F9} and Default
   Domain Controllers Policy GUID {6AC1786C-016F-11D2-945F-00C04FB984F9}.
@@ -82,3 +93,17 @@
   Each item: confirm against Microsoft docs / real behavior, then move to Verified.
 - PSO ranking: direct-user link beats group link; lowest precedence within a link type
 - Enforced-vs-enforced across levels: we process the deeper link last. Confirm on a lab DC."
+
+## P2a: Groups & Group Policy
+- [ ] Open Group Policy panel
+- [ ] Select Administrator → RSoP shows Default Domain Policy
+- [ ] Run gpupdate → success message with refresh time
+- [ ] Run gpupdate /force → "Reapplied all settings"
+- [ ] Select regular user → RSoP shows same GPOs
+- [ ] Open user properties → Groups tab → Member Of shows Domain Users
+- [ ] Try to add Domain Admins to Domain Local group → rejected (AGDLP)
+- [ ] Check password policy hint → Administrator shows "14 characters" (PSO)
+- [ ] Check password policy hint → regular user shows "7 characters" (domain default)
+
+
+
