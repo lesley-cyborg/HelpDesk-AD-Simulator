@@ -13,7 +13,8 @@
     "./ldap-filter": "./src/ldap-filter/index.ts",
     "./last-logon": "./src/last-logon/index.ts",
     "./groups": "./src/groups/index.ts",
-    "./gpo": "./src/gpo/index.ts"
+    "./gpo": "./src/gpo/index.ts",
+    "./delegation": "./src/delegation/index.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

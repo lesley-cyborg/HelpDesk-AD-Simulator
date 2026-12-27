@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & GPO — Part 5b (RSoP view + gpupdate UI + phase close).
-Last completed: Group Policy section, RSoP table, gpupdate /force, 3 acceptance e2e, docs/phases/P2a.md demo script.
-Next: 68 server / 145 core / 9 e2e green + commit → P2a DONE; open P2b (delegation, tiering, AdminSDHolder).
+Phase: P2b Delegation/tiering/protected accounts — Part 1 of 4 (core/delegation pure logic).
+Last completed: P2a closed at b2f483d (68 server / 145 core / 9 e2e); tree diff done, 6 mismatches logged; P2b assumptions fixed (tier accounts, ACE model, shared-account demo = SHOULD).
+Next: 157 core tests + commit → Part 2 (schema AccessControlEntry + adminCount/SDProp fields, seed tier accounts + ACEs, docs/lessons first file).

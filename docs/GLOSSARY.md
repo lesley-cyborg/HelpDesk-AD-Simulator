@@ -34,3 +34,20 @@
   event ID; it is not a native Windows event log.
 - Replication metadata: the simulator's record of an attribute version, its
   originating DC/time, and its value.
+
+## P2a — Groups & Group Policy
+- **Security group** — can be granted permissions; **distribution group** cannot (email only).
+- **Group scope** — Domain Local (resource-side), Global (role-side), Universal (forest-wide).
+- **AGDLP** — Accounts → Global → Domain Local → Permissions; the nesting direction that scales.
+- **Effective membership** — direct + nested + the implicit primary group (RID, e.g. 513).
+- **GPO** — Group Policy Object: an AD container (`gpcPath`) plus settings files (SYSVOL), versioned.
+- **LSDOU** — Local → Site → Domain → OU processing order; later-applied wins per setting.
+- **Link order** — within one container, 1 = highest precedence (processed last).
+- **Enforced (No Override)** — link survives Block Inheritance below it; processed after non-enforced.
+- **Block Inheritance** — an OU rejects all ancestor links except Enforced ones.
+- **Security filtering** — the target's token must be allowed (and not denied) Read + Apply.
+- **RSoP / gpresult** — Resultant Set of Policy: which GPOs applied, in what order, and why others didn't.
+- **gpupdate /force** — re-pull policy now; `/force` reapplies every setting, not just changes.
+- **Refresh cadence** — ~90 min ± up to 30 min on clients/servers; every 5 min on DCs.
+- **PSO** — Password Settings Object: fine-grained password policy that *replaces* the domain policy for its targets.
+- **Precedence (PSO)** — lowest number wins; a PSO linked directly to a user outranks a group-linked one.  

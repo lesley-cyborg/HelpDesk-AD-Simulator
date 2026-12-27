@@ -26,15 +26,15 @@ ADR before building. Nothing here is "in progress".
   GPO-link-to-CN=Users rejection stub test (with P2a).
 
 ## P2a — Groups & Group Policy (next phase, ~10–14 h)
- **Security vs distribution;** scopes + single-domain nesting rules; effective
-membership incl. primary group; AGDLP. GPO: LSDOU precedence, link order,
-Enforced beats Block, security filtering, versionNumber, refresh 90±30 min
-(DCs 5 min), gpupdate/gpresult RSoP view.
-Build: core/groups + core/gpo (pure + unit tests); schema Gpo/GpoLink/PSO;
-modules/gpo… lives under directory per locked tree; web ad-console tabs + RSoP;
-seed Default Domain Policy + Default Domain Controllers Policy; PSO for admins.
-Acceptance: nested membership correct; illegal nesting rejected; LSDOU +
-Enforced-beats-Block + filtering-exclusion RSoP cases; PSO overrides domain policy.
+- ✅ **Security vs distribution;** scopes + single-domain nesting rules; effective
+  membership incl. primary group; AGDLP. GPO: LSDOU precedence, link order,
+  Enforced beats Block, security filtering, versionNumber, refresh 90±30 min
+  (DCs 5 min), gpupdate/gpresult RSoP view.
+- ✅ Build: core/groups + core/gpo (pure + unit tests); schema Gpo/GpoLink/PSO;
+  modules/gpo… lives under directory per locked tree; web ad-console tabs + RSoP;
+  seed Default Domain Policy + Default Domain Controllers Policy; PSO for admins.
+- ✅ Acceptance: nested membership correct; illegal nesting rejected; LSDOU +
+  Enforced-beats-Block + filtering-exclusion RSoP cases; PSO overrides domain policy.
 
 ## P2b — Delegation, tiering, protected accounts (~8 h)
 OU-scoped ACEs + Delegation wizard; Tier 0/1/2 separate admin accounts;
