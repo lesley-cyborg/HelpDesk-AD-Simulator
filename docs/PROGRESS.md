@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & GPO — Part 4c (PSO precedence in the password path).
-Last completed: Part 4b committed (685fb87; 57 server / 145 core); PSO resolution + identity wiring + 5 PSO tests + e2e Administrator password raised to 17 chars.
-Next: 62 server / 6 e2e green + commit → Part 5 (GPO tabs, RSoP view, resolved-policy hint, gpupdate timer).
+Phase: P2a Groups & GPO — Part 5a (gpupdate timer + effective-policy endpoint + UI hint fix).
+Last completed: Part 4c committed (be2e6b3); all four P2a acceptance criteria pass in tests (62 server / 145 core / 6 e2e).
+Next: 68 server tests + commit → Part 5b (RSoP/gpresult view, P2a acceptance e2e, demo script, phase-end docs).

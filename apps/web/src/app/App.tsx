@@ -668,6 +668,16 @@ function IdentityLockoutPanel() {
     },
   });
 
+  const effectivePolicy = useQuery({
+    queryKey: ["effective-password-policy", selectedAccountId],
+    queryFn: () =>
+      apiGet<{
+        policy: { historyLength: number; maxAgeMs: number; minAgeMs: number; minLength: number; complexityEnabled: boolean };
+        source: { kind: "pso" | "domain-gpo"; displayName: string };
+      }>(`/api/gpo/password-policy/${selectedAccountId}`),
+    enabled: Boolean(selectedAccountId),
+  });
+
   if (accounts.isLoading || controllers.isLoading) return <div>Loading identity simulator…</div>;
   if (accounts.error || controllers.error) {
     const error = accounts.error ?? controllers.error;
@@ -774,8 +784,22 @@ function IdentityLockoutPanel() {
             className="rounded border border-slate-600 bg-slate-900 p-2 text-white"
           />
         </label>
-        <p className="mb-2 text-xs text-slate-500">
-          Policy: history 24 · max age 42 d · min age 1 d · min length 7 · complexity on.
+        <p className="mb-2 text-xs text-slate-500" data-testid="policy-hint">
+          {effectivePolicy.data ? (
+            <>
+              Effective policy (
+              {effectivePolicy.data.source.kind === "pso"
+                ? `PSO: ${effectivePolicy.data.source.displayName}`
+                : "Default Domain Policy"}
+              ): history {effectivePolicy.data.policy.historyLength} · max age{" "}
+              {Math.round(effectivePolicy.data.policy.maxAgeMs / 86_400_000)} d · min age{" "}
+              {Math.round(effectivePolicy.data.policy.minAgeMs / 86_400_000)} d · min length{" "}
+              {effectivePolicy.data.policy.minLength} · complexity{" "}
+              {effectivePolicy.data.policy.complexityEnabled ? "on" : "off"}.
+            </>
+          ) : (
+            "Loading effective policy…"
+          )}{" "}
           Admin reset bypasses history and min age, never length or complexity.
         </p>
         <div className="flex flex-wrap gap-2">

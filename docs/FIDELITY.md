@@ -147,6 +147,19 @@ Append every phase; never delete history.
 - Known gap (Part 5): the Identity panel still shows a static "min length 7"
   hint; it must render the resolved policy per account.
 
+## P2a Part 5a — gpupdate + effective-policy endpoint
+- Real: background refresh ~90 min with a random offset up to 30 min on
+  clients/servers; every 5 min on DCs. Simulated: `nextRefreshDelayMs` from
+  core/gpo, driven by the seeded RNG. Divergence: none.
+- Real: `gpupdate /force` reapplies all settings, not just changed ones.
+  [SIMPLIFIED] we report `reappliedAll` but do not track per-setting change
+  detection, so a non-force run returns the same RSoP.
+- [ASSUMPTION] DC detection = ancestor chain contains `ou-domain-controllers`.
+  DC computer objects are not seeded as DirectoryObjects yet.
+- Fixed gap: the Identity panel showed a hard-coded "min length 7"; it now
+  renders the resolved policy and names its source (PSO vs Default Domain Policy).
+
   
+    
 
 

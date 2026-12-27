@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import {
   evaluateRsop,
+  nextRefreshDelayMs,
   type GpoInput,
   type GpoLinkInput,
   type RsopResult,
@@ -8,6 +9,7 @@ import {
 } from "@hds/core/gpo";
 import { getUserMemberships } from "@hds/core/groups";
 import { DEFAULT_DOMAIN_POLICY, type PasswordPolicy } from "@hds/core/password-policy";
+
 
 
 function httpError(statusCode: number, code: string, message: string): Error {
@@ -245,6 +247,38 @@ export async function resolveEffectivePasswordPolicy(
       complexityEnabled: p.complexityEnabled ?? DEFAULT_DOMAIN_POLICY.complexityEnabled,
     },
     source: { kind: "domain-gpo", id: gpo.id, displayName: gpo.displayName },
+  };
+}
+
+export interface GpUpdateResult extends RsopResponse {
+  isDomainController: boolean;
+  force: boolean;
+  nextRefreshMs: number;
+  reappliedAll: boolean;
+}
+
+/**
+ * Simulated `gpupdate`. Re-evaluates RSoP and reports when the next background
+ * refresh would occur: 90 min +/- 30 min on clients/servers, 5 min on DCs.
+ * [ASSUMPTION] A target whose ancestor chain includes the Domain Controllers OU
+ * is treated as a DC — DC computer objects are not seeded as DirectoryObjects
+ * yet (the DomainController table is separate).
+ * [SIMPLIFIED] /force is modelled as "reapplied everything"; we do not track
+ * per-setting change detection, so a non-force run reports the same RSoP.
+ */
+export async function gpUpdate(
+  prisma: PrismaClient,
+  objectId: string,
+  opts: { force: boolean; random: () => number },
+): Promise<GpUpdateResult> {
+  const rsop = await getRsop(prisma, objectId);
+  const isDomainController = rsop.containerChain.includes("ou-domain-controllers");
+  return {
+    ...rsop,
+    isDomainController,
+    force: opts.force,
+    nextRefreshMs: nextRefreshDelayMs(isDomainController, opts.random),
+    reappliedAll: opts.force,
   };
 }
 

@@ -29,8 +29,7 @@ import {
   listReplicationMetadata,
 } from "./modules/identity/service.js";
 import { isConditionOp } from "@hds/core/ldap-filter";
-import { createGpoLink, getRsop, listGpoLinks } from "./modules/directory/gpo-service.js";
-import {
+import { createGpoLink, getRsop, gpUpdate, listGpoLinks, resolveEffectivePasswordPolicy } from "./modules/directory/gpo-service.js";import {
   addGroupMember,
   listEffectiveMembers,
   listMemberOf,
@@ -354,7 +353,25 @@ export async function buildApp(): Promise<FastifyInstance> {
     return removeGroupMember(app.prisma, app.clock, id, memberId, request.persona.samAccountName);
   });
   
-  
+  app.get("/api/gpo/password-policy/:accountId", async (request) => {
+    const { accountId } = request.params as { accountId: string };
+    return resolveEffectivePasswordPolicy(app.prisma, accountId);
+  });
+
+  app.post("/api/gpo/gpupdate/:objectId", async (request) => {
+    const { objectId } = request.params as { objectId: string };
+    const body = (request.body ?? {}) as { force?: unknown };
+    if (body.force !== undefined && typeof body.force !== "boolean") {
+      throw Object.assign(new Error("force must be a boolean"), {
+        statusCode: 400,
+        code: "INVALID_GPUPDATE_REQUEST",
+      });
+    }
+    return gpUpdate(app.prisma, objectId, {
+      force: body.force === true,
+      random: () => app.rng.next(),
+    });
+  });  
   
   return app;
 }
