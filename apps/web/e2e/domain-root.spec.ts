@@ -72,10 +72,11 @@ test("password policy rejects a weak reset and accepts a compliant one", async (
   // Too short: admin reset still enforces minimum length.
   await panel.getByLabel("New password").fill("abc");
   await panel.getByRole("button", { name: "Reset password (4724)" }).click();
-  await expect(panel.getByTestId("action-error")).toContainText("at least 7");
+  // Administrator is in Domain Admins, so the privileged PSO raises the minimum to 14.
+  await expect(panel.getByTestId("action-error")).toContainText("at least 14");
 
   // Compliant: accepted, and forces a change at next logon.
-  await panel.getByLabel("New password").fill("Qwerty9!");
+  await panel.getByLabel("New password").fill("Str0ng!Passphrase");
   await panel.getByRole("button", { name: "Reset password (4724)" }).click();
   await expect(panel.getByTestId("action-message")).toContainText("4724");
 

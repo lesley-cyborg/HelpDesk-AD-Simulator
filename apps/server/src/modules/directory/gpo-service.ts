@@ -7,6 +7,8 @@ import {
   type SecurityFilterEntry,
 } from "@hds/core/gpo";
 import { getUserMemberships } from "@hds/core/groups";
+import { DEFAULT_DOMAIN_POLICY, type PasswordPolicy } from "@hds/core/password-policy";
+
 
 function httpError(statusCode: number, code: string, message: string): Error {
   return Object.assign(new Error(message), { statusCode, code });
@@ -116,6 +118,7 @@ export async function getRsop(prisma: PrismaClient, objectId: string): Promise<R
 }
 
 export async function listGpoLinks(prisma: PrismaClient, containerId?: string) {
+  // (unchanged — the new function below is appended after createGpoLink)
   return prisma.gpoLink.findMany({
     where: containerId ? { containerId } : {},
     orderBy: [{ containerId: "asc" }, { linkOrder: "asc" }],
@@ -170,3 +173,78 @@ export async function createGpoLink(prisma: PrismaClient, input: CreateLinkInput
     },
   });
 }
+
+export interface ResolvedPasswordPolicy {
+  policy: PasswordPolicy;
+  source:
+    | { kind: "pso"; id: string; displayName: string; precedence: number; appliedVia: "user" | "group" }
+    | { kind: "domain-gpo"; id: string; displayName: string };
+}
+
+/**
+ * The password policy that actually governs this account.
+ * [VERIFY] A PSO linked directly to the user outranks one linked via a group;
+ * within the same link type the lowest precedence number wins. With no PSO,
+ * the domain policy from Default Domain Policy applies.
+ */
+export async function resolveEffectivePasswordPolicy(
+  prisma: PrismaClient,
+  accountId: string,
+): Promise<ResolvedPasswordPolicy> {
+  const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
+  if (!account || account.isDeleted) throw httpError(404, "ACCOUNT_NOT_FOUND", "Account not found");
+
+  const principalIds = await principalIdsFor(prisma, account.id, account.primaryGroupId);
+  const psos = await prisma.passwordSettingsObject.findMany({
+    where: { domainId: account.domainId, appliesTo: { some: { id: { in: principalIds } } } },
+    include: { appliesTo: { select: { id: true } } },
+  });
+
+  const appliesDirectly = (p: { appliesTo: { id: string }[] }) =>
+    p.appliesTo.some((a) => a.id === account.id);
+
+  const winner = [...psos].sort((a, b) => {
+    const ra = appliesDirectly(a) ? 0 : 1;
+    const rb = appliesDirectly(b) ? 0 : 1;
+    return ra - rb || a.precedence - b.precedence;
+  })[0];
+
+  if (winner) {
+    return {
+      policy: {
+        historyLength: winner.pwdHistoryLength,
+        maxAgeMs: Number(winner.maxPwdAgeMs),
+        minAgeMs: Number(winner.minPwdAgeMs),
+        minLength: winner.minPwdLength,
+        complexityEnabled: winner.complexityEnabled,
+      },
+      source: {
+        kind: "pso",
+        id: winner.id,
+        displayName: winner.displayName,
+        precedence: winner.precedence,
+        appliedVia: appliesDirectly(winner) ? "user" : "group",
+      },
+    };
+  }
+
+  const gpo = await prisma.gpo.findFirst({
+    where: { domainId: account.domainId, displayName: "Default Domain Policy" },
+  });
+  if (!gpo) {
+    throw httpError(500, "DOMAIN_POLICY_MISSING", "Default Domain Policy GPO is missing; run pnpm db:seed");
+  }
+  const settings = JSON.parse(gpo.settings) as { passwordPolicy?: Partial<PasswordPolicy> };
+  const p = settings.passwordPolicy ?? {};
+  return {
+    policy: {
+      historyLength: p.historyLength ?? DEFAULT_DOMAIN_POLICY.historyLength,
+      maxAgeMs: p.maxAgeMs ?? DEFAULT_DOMAIN_POLICY.maxAgeMs,
+      minAgeMs: p.minAgeMs ?? DEFAULT_DOMAIN_POLICY.minAgeMs,
+      minLength: p.minLength ?? DEFAULT_DOMAIN_POLICY.minLength,
+      complexityEnabled: p.complexityEnabled ?? DEFAULT_DOMAIN_POLICY.complexityEnabled,
+    },
+    source: { kind: "domain-gpo", id: gpo.id, displayName: gpo.displayName },
+  };
+}
+

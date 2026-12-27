@@ -1,0 +1,94 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+import { buildApp } from "../../src/app.js";
+import { resolveEffectivePasswordPolicy } from "../../src/modules/directory/gpo-service.js";
+
+const DOMAIN_ID = "domain-novatide";
+const ADMIN = "user-administrator";
+const NOTE = "Verified employee ID and manager callback";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+let app: FastifyInstance;
+const extraPsoIds: string[] = [];
+
+beforeAll(async () => {
+  app = await buildApp();
+  await app.ready();
+});
+
+afterAll(async () => {
+  if (app) {
+    if (extraPsoIds.length > 0) {
+      await app.prisma.passwordSettingsObject.deleteMany({ where: { id: { in: extraPsoIds } } });
+    }
+    await app.close();
+  }
+});
+
+async function change(password: string) {
+  return app.inject({
+    method: "POST",
+    url: `/api/identity/accounts/${ADMIN}/change-password`,
+    payload: { credentialValid: true, newPassword: password },
+  });
+}
+
+describe("P2a PSO precedence", () => {
+  it("gives a Domain Admin the privileged PSO, not the domain policy", async () => {
+    const r = await resolveEffectivePasswordPolicy(app.prisma, ADMIN);
+    expect(r.source.kind).toBe("pso");
+    expect(r.policy.minLength).toBe(14);
+    expect(r.policy.maxAgeMs).toBe(30 * DAY_MS);
+    if (r.source.kind === "pso") expect(r.source.appliedVia).toBe("group");
+  });
+
+  it("leaves an ordinary employee on the domain policy", async () => {
+    const r = await resolveEffectivePasswordPolicy(app.prisma, "user-1000");
+    expect(r.source.kind).toBe("domain-gpo");
+    expect(r.policy.minLength).toBe(7);
+  });
+
+  it("rejects an 8-char password for Administrator with the PSO's minimum", async () => {
+    const reset = await app.inject({
+      method: "POST",
+      url: `/api/identity/accounts/${ADMIN}/reset`,
+      payload: { verificationNote: NOTE },
+    });
+    expect(reset.statusCode, reset.body).toBe(200);
+
+    const res = await change("Short1!a");
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toContain("at least 14");
+  });
+
+  it("accepts a compliant 17-char password for Administrator", async () => {
+    const res = await change("Str0ng!Passphrase");
+    expect(res.statusCode, res.body).toBe(200);
+  });
+
+  it("ranks a PSO linked directly to the user above a group PSO", async () => {
+    const id = "pso-direct-test";
+    await app.prisma.passwordSettingsObject.create({
+      data: {
+        id,
+        displayName: "Direct PSO",
+        domainId: DOMAIN_ID,
+        precedence: 99, // worse number, but linked straight to the user
+        minPwdLength: 20,
+        pwdHistoryLength: 24,
+        maxPwdAgeMs: BigInt(30 * DAY_MS),
+        minPwdAgeMs: BigInt(DAY_MS),
+        appliesTo: { connect: [{ id: ADMIN }] },
+      },
+    });
+    extraPsoIds.push(id);
+
+    const r = await resolveEffectivePasswordPolicy(app.prisma, ADMIN);
+    expect(r.source.kind).toBe("pso");
+    if (r.source.kind === "pso") {
+      expect(r.source.id).toBe(id);
+      expect(r.source.appliedVia).toBe("user");
+    }
+    expect(r.policy.minLength).toBe(20);
+  });
+});

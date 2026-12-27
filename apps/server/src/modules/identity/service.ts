@@ -13,6 +13,8 @@ import { epochMsToIso, type Clock } from "@hds/core/clock";
 import type { Rng } from "@hds/core/rng";
 import { shouldUpdateLastLogonTimestamp } from "@hds/core/last-logon";
 import { recordAuditEvent } from "../audit/service.js";
+import { resolveEffectivePasswordPolicy } from "../directory/gpo-service.js";
+
 
 const FILETIME_EPOCH_OFFSET = 116_444_736_000_000_000n;
 const FILETIME_TICKS_PER_MS = 10_000n;
@@ -166,6 +168,7 @@ export async function attemptLogon(
   if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
     throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
   }
+  const { policy } = await resolveEffectivePasswordPolicy(prisma, account.id);
   const dc = await prisma.domainController.findUnique({ where: { id: input.domainControllerId } });
   if (!dc || dc.domainId !== account.domainId) {
     throw notFound("DOMAIN_CONTROLLER_NOT_FOUND", "Domain controller not found for this account");
@@ -350,7 +353,7 @@ export async function attemptLogon(
   // Max-age expiry => STATUS_PASSWORD_EXPIRED (0xC0000071). DONT_EXPIRE_PASSWORD
   // overrides it; 0 max age means never.
   const dontExpire = (account.userAccountControl & UAC.DONT_EXPIRE_PASSWORD) !== 0;
-  if (isPasswordExpired(fromFileTime(account.pwdLastSet), nowMs, DEFAULT_DOMAIN_POLICY, dontExpire)) {
+  if (isPasswordExpired(fromFileTime(account.pwdLastSet), nowMs, policy, dontExpire)) {
     await recordAuditEvent(prisma, {
       eventId: SECURITY_EVENT.LOGON_FAILURE,
       occurredAt: clock.nowIso(),
@@ -504,6 +507,7 @@ export async function resetPassword(
   if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
     throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
   }
+  const { policy } = await resolveEffectivePasswordPolicy(prisma, account.id);
   if (verificationNote.trim().length < 10) {
     throw Object.assign(new Error("Identity verification note required (>= 10 characters)"), {
       statusCode: 400,
@@ -517,7 +521,7 @@ export async function resetPassword(
       candidate: newPassword,
       samAccountName: account.sAMAccountName ?? "",
       displayName: account.displayName ?? account.cn,
-      policy: DEFAULT_DOMAIN_POLICY,
+      policy: policy,
       pwdLastSetMs: fromFileTime(account.pwdLastSet),
       nowMs: clock.now(),
       isAdminReset: true, // bypasses history  min age; length/complexity still apply
@@ -560,6 +564,7 @@ export async function changePassword(
   if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
     throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
   }
+  const { policy } = await resolveEffectivePasswordPolicy(prisma, account.id);
   // User proves knowledge of the old/temp password (4723).
   if (!credentialValid) {
     await recordAuditEvent(prisma, {
@@ -580,7 +585,7 @@ export async function changePassword(
       candidate: newPassword,
       samAccountName: account.sAMAccountName ?? "",
       displayName: account.displayName ?? account.cn,
-      policy: DEFAULT_DOMAIN_POLICY,
+      policy: policy,
       pwdLastSetMs: fromFileTime(account.pwdLastSet),
       nowMs: clock.now(),
       isAdminReset: false,

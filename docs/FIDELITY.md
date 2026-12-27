@@ -137,6 +137,16 @@ Append every phase; never delete history.
 - [SIMPLIFIED] cycles are tolerated by the resolver rather than rejected at write
   time; only self-membership is rejected. Real AD rejects circular nesting.
 
+## P2a Part 4c — PSO precedence
+- Real: a PSO replaces (does not merge with) the domain password policy for its
+  targets. Simulated: `resolveEffectivePasswordPolicy` returns the PSO wholesale.
+- [VERIFY] Ranking rule implemented: direct-to-user PSO outranks group-linked;
+  within a link type the lowest precedence wins. Confirm against a lab DC.
+- Real: with no PSO, the domain policy from Default Domain Policy applies.
+  Simulated: read from that GPO's settings JSON. Divergence: none.
+- Known gap (Part 5): the Identity panel still shows a static "min length 7"
+  hint; it must render the resolved policy per account.
 
+  
 
 

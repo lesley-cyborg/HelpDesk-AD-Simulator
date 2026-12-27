@@ -79,4 +79,5 @@
 - P2a: GPO processing order (LSDOU: Local, Site, Domain, OU), enforcement/blocking,
   security filtering; PSO precedence.
 - P3a: ITIL incident vs request vs problem; SLA pause-on-hold semantics.
-Each item: confirm against Microsoft docs / real behavior, then move to Verified.
+  Each item: confirm against Microsoft docs / real behavior, then move to Verified.
+- PSO ranking: direct-user link beats group link; lowest precedence within a link type

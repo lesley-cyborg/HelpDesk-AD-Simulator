@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & GPO — Part 4b (group membership API: nesting rules, effective membership, Member Of).
-Last completed: Part 4a committed (b6b1007; 51 server / 145 core); groups-service + 4 routes + 6 acceptance tests delivered.
-Next: 57 server tests + commit → Part 4c (PSO precedence in the password path + Administrator e2e password raised to 14 chars).
+Phase: P2a Groups & GPO — Part 4c (PSO precedence in the password path).
+Last completed: Part 4b committed (685fb87; 57 server / 145 core); PSO resolution + identity wiring + 5 PSO tests + e2e Administrator password raised to 17 chars.
+Next: 62 server / 6 e2e green + commit → Part 5 (GPO tabs, RSoP view, resolved-policy hint, gpupdate timer).
