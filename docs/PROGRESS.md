@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & GPO — Part 3a (schema repair + Gpo/GpoLink/PSO migration).
-Last completed: Parts 1-2 committed (e86dbd3, 145 core tests); removed hallucinated OU/User models, Postgres migration and ticks-helpers.js; schema now references DirectoryObject.
-Next: validate + migrate + 145/35 green → Part 3b (seed Default Domain Policy, Default DC Policy, admin PSO + Administrator→Domain Admins membership).
+Phase: P2a Groups & GPO — Part 3b (seed default GPOs + privileged PSO).
+Last completed: Part 3a committed (a946414); seed block + 6 fixture tests delivered against the real upsertObject/DOMAIN_ID helpers.
+Next: seed idempotency + 46 server tests + commit → Part 4 (RSoP endpoint, container-link rejection, PSO precedence in the password path).

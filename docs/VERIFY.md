@@ -16,6 +16,15 @@
   `pnpm audit --audit-level high` (no advisories).
   Revisit when Prisma updates @prisma/config (prisma/orm#30052).
 
+## P2a Part 3b — to confirm on Microsoft Learn / a lab DC
+- Default Domain Policy GUID {31B2F340-016D-11D2-945F-00C04FB984F9} and Default
+  Domain Controllers Policy GUID {6AC1786C-016F-11D2-945F-00C04FB984F9}.
+- Default Domain Policy is linked at the domain root; Default Domain Controllers
+  Policy at the Domain Controllers OU, both link order 1, not enforced.
+- Whether a PSO applied to a global security group reaches a user via that
+  group's membership (our assumption) or requires direct user application.
+- Forest-root Administrator's default group memberships beyond Domain Admins.  
+
 
 ## Verified at P1a (schema + seed, sourced)
 

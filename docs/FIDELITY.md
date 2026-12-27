@@ -90,3 +90,24 @@ Append every phase; never delete history.
   result set exceeds it. Real AD uses paged-results controls with cookies.
 - [ASSUMPTION] Attribute selection defaults to `id`, `cn`, `objectClass`, `dn`.
   Callers can request specific fields.  
+
+## P2a Part 3b — seeded Group Policy fixtures
+- Real: every domain has Default Domain Policy (domain root) and Default Domain
+  Controllers Policy (DC OU), identified by fixed GUIDs. Simulated: same GUIDs in
+  `gpcPath`, same link targets, link order 1, not enforced. No divergence.
+- Real: domain password defaults are history 24 / max 42 d / min 1 d / length 7 /
+  complexity on / reversible off. Simulated: stored verbatim in the GPO settings
+  JSON. Divergence: none.
+- [ASSUMPTION] Lockout 5 attempts / 30 min duration / 30 min window is a
+  CONFIGURED lab choice. The Windows default threshold is 0 (never lock).
+- [SIMPLIFIED] Default Domain Controllers Policy settings are `{}`. The real GPO
+  carries user-rights assignments and audit policy, outside our small catalog.
+- [SIMPLIFIED] GPO settings/filter are JSON strings, not SYSVOL files; SQLite has
+  no Json column type.
+- Real: Administrator is a member of Domain Admins. Simulated: seeded explicitly
+  (our earlier seed omitted it). [SIMPLIFIED] the forest-root Administrator also
+  belongs to Enterprise/Schema Admins in real AD; not seeded yet.
+- [SIMPLIFIED] PSO lockout values mirror the domain lab policy; PSO enforcement
+  in the bind/password path is wired in Part 4, not yet active.
+  
+    

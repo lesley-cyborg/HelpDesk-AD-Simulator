@@ -26,7 +26,7 @@ ADR before building. Nothing here is "in progress".
   GPO-link-to-CN=Users rejection stub test (with P2a).
 
 ## P2a — Groups & Group Policy (next phase, ~10–14 h)
-Security vs distribution; scopes + single-domain nesting rules; effective
+ **Security vs distribution;** scopes + single-domain nesting rules; effective
 membership incl. primary group; AGDLP. GPO: LSDOU precedence, link order,
 Enforced beats Block, security filtering, versionNumber, refresh 90±30 min
 (DCs 5 min), gpupdate/gpresult RSoP view.

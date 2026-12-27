@@ -437,6 +437,127 @@ async function main() {
     }
   }
 
+  // ---- P2a Group Policy: the two default GPOs + their links -------------
+  // Real AD identifies these by fixed GUIDs; gpcPath is the AD container DN
+  // under CN=Policies,CN=System. Settings are JSON STRINGS (SQLite has no Json).
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const MIN_MS = 60 * 1000;
+
+  const defaultDomainPolicySettings = {
+    passwordPolicy: {
+      historyLength: 24,            // real default
+      maxAgeMs: 42 * DAY_MS,        // real default
+      minAgeMs: 1 * DAY_MS,         // real default
+      minLength: 7,                 // real default
+      complexityEnabled: true,      // real default
+      reversibleEncryption: false,  // real default
+    },
+    // [ASSUMPTION] Configured lab choice, NOT the Windows default (default
+    // threshold is 0 = never lock). Matches the lockout math already enforced.
+    lockoutPolicy: {
+      threshold: 5,
+      durationMs: 30 * MIN_MS,
+      observationWindowMs: 30 * MIN_MS,
+    },
+  };
+
+  await prisma.gpo.upsert({
+    where: { id: "gpo-default-domain-policy" },
+    update: {
+      displayName: "Default Domain Policy",
+      settings: JSON.stringify(defaultDomainPolicySettings),
+    },
+    create: {
+      id: "gpo-default-domain-policy",
+      displayName: "Default Domain Policy",
+      description: "Domain-wide password and account lockout policy",
+      domainId: DOMAIN_ID,
+      gpcPath:
+        "CN={31B2F340-016D-11D2-945F-00C04FB984F9},CN=Policies,CN=System,DC=novatide,DC=local",
+      versionNumber: 1,
+      enabled: true,
+      securityFilter: "[]", // [] = Authenticated Users (Read  Apply)
+      settings: JSON.stringify(defaultDomainPolicySettings),
+    },
+  });
+
+  await prisma.gpo.upsert({
+    where: { id: "gpo-default-dc-policy" },
+    update: { displayName: "Default Domain Controllers Policy" },
+    create: {
+      id: "gpo-default-dc-policy",
+      displayName: "Default Domain Controllers Policy",
+      description: "Security policy for domain controllers",
+      domainId: DOMAIN_ID,
+      gpcPath:
+        "CN={6AC1786C-016F-11D2-945F-00C04FB984F9},CN=Policies,CN=System,DC=novatide,DC=local",
+      versionNumber: 1,
+      enabled: true,
+      securityFilter: "[]",
+      // [SIMPLIFIED] The real GPO carries user-rights assignments and audit
+      // policy, outside our small settings catalog. Empty on purpose.
+      settings: "{}",
+    },
+  });
+
+  // Links target containers in the tree: the domain root and the DC OU. Never
+  // CN=Users / CN=Computers — those are containers, not OUs.
+  const seededGpoLinks = [
+    { id: "gpolink-ddp-domain", gpoId: "gpo-default-domain-policy", containerId: domainRootId },
+    { id: "gpolink-ddcp-dcou", gpoId: "gpo-default-dc-policy", containerId: "ou-domain-controllers" },
+  ];
+  for (const link of seededGpoLinks) {
+    await prisma.gpoLink.upsert({
+      where: { gpoId_containerId: { gpoId: link.gpoId, containerId: link.containerId } },
+      update: { linkOrder: 1, enforced: false, enabled: true },
+      create: { ...link, linkOrder: 1, enforced: false, enabled: true },
+    });
+  }
+
+  // ---- Administrator -> Domain Admins (real AD default; our seed lacked it).
+  // Without this membership the privileged PSO below would reach nobody.
+  await prisma.groupMember.upsert({
+    where: { groupId_memberId: { groupId: "group-512", memberId: "user-administrator" } },
+    update: {},
+    create: {
+      id: "gm-admin-domainadmins",
+      groupId: "group-512",
+      memberId: "user-administrator",
+    },
+  });
+
+  // ---- PSO for privileged accounts: overrides the domain password policy.
+  await prisma.passwordSettingsObject.upsert({
+    where: { id: "pso-privileged" },
+    update: {
+      displayName: "Privileged Accounts PSO",
+      minPwdLength: 14,
+      maxPwdAgeMs: BigInt(30 * DAY_MS),
+      appliesTo: { set: [{ id: "group-512" }] }, // set = idempotent replace
+    },
+    create: {
+      id: "pso-privileged",
+      displayName: "Privileged Accounts PSO",
+      description: "Stricter password policy for Domain Admins",
+      domainId: DOMAIN_ID,
+      precedence: 1, // lowest number wins
+      minPwdLength: 14,
+      pwdHistoryLength: 24,
+      maxPwdAgeMs: BigInt(30 * DAY_MS),
+      minPwdAgeMs: BigInt(1 * DAY_MS),
+      complexityEnabled: true,
+      reversibleEncryption: false,
+      // Kept identical to the domain lab policy until PSO enforcement is wired
+      // (Part 4) so there is no silent divergence.
+      lockoutThreshold: 5,
+      lockoutDurationMs: BigInt(30 * MIN_MS),
+      lockoutObservationWindowMs: BigInt(30 * MIN_MS),
+      appliesTo: { connect: [{ id: "group-512" }] },
+    },
+  });
+
+
+
   // ---- SimState ---------------------------------------------------------
   await prisma.simState.upsert({
     where: { id: 1 },
@@ -453,6 +574,10 @@ async function main() {
     domainControllers: await prisma.domainController.count(),
     dcObjectStates: await prisma.dcObjectState.count(),
     simState: await prisma.simState.count(),
+    gpos: await prisma.gpo.count(),
+    gpoLinks: await prisma.gpoLink.count(),
+    psos: await prisma.passwordSettingsObject.count(),
+    groupMembers: await prisma.groupMember.count(),
   };
   console.log("Seed complete (idempotent):", counts);
 }
