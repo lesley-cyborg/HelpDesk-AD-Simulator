@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { buildApp } from "../../app.js";
+import { buildApp } from "../../src/app.js";
 
 const DOMAIN_ID = "domain-novatide";
 const DEFAULT_DDP = "gpo-default-domain-policy";

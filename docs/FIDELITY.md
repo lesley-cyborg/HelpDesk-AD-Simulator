@@ -125,4 +125,18 @@ Append every phase; never delete history.
 - [SIMPLIFIED] ancestor chain uses one query per level (depth ≤ 5 here); a real
   directory would use an indexed ancestry lookup.
 
+## P2a Part 4b — group membership API
+- Real: nesting follows AGDLP direction (Global may hold Global; Domain Local may
+  hold Global/Universal/Domain Local; Universal may hold Global/Universal).
+  Simulated: `canNest` enforced server-side, 409 NESTING_NOT_ALLOWED. Divergence:
+  cross-domain nesting not modelled (single domain).
+- Real: primary group membership is implicit (no member link). Simulated: resolved
+  from `primaryGroupId` matched against the group SID's RID. Divergence: none.
+- Real: adds/removes log 4728/4732/4756 and 4729/4733/4757 by container scope.
+  Simulated: identical IDs. Divergence: none.
+- [SIMPLIFIED] cycles are tolerated by the resolver rather than rejected at write
+  time; only self-membership is rejected. Real AD rejects circular nesting.
+
+
+
 

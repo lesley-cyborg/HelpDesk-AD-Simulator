@@ -49,6 +49,6 @@
 
 ## Resume note
 
-Phase: P2a Groups & GPO — Part 4a (RSoP endpoint + GPO link creation/rejection).
-Last completed: Part 3b committed (0fc9746; 46 server / 145 core, seed idempotent); gpo-service + 3 routes + 5 RSoP acceptance tests delivered.
-Next: 51 server tests + commit → Part 4b (group membership API with nesting rejection, PSO precedence in the password path, gpupdate timer).
+Phase: P2a Groups & GPO — Part 4b (group membership API: nesting rules, effective membership, Member Of).
+Last completed: Part 4a committed (b6b1007; 51 server / 145 core); groups-service + 4 routes + 6 acceptance tests delivered.
+Next: 57 server tests + commit → Part 4c (PSO precedence in the password path + Administrator e2e password raised to 14 chars).

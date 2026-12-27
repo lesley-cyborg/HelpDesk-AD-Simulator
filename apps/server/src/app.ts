@@ -30,6 +30,12 @@ import {
 } from "./modules/identity/service.js";
 import { isConditionOp } from "@hds/core/ldap-filter";
 import { createGpoLink, getRsop, listGpoLinks } from "./modules/directory/gpo-service.js";
+import {
+  addGroupMember,
+  listEffectiveMembers,
+  listMemberOf,
+  removeGroupMember,
+} from "./modules/directory/groups.service.js";
 
 
 // Walking skeleton: routes query Prisma directly for now. P1a refactors the
@@ -322,6 +328,33 @@ export async function buildApp(): Promise<FastifyInstance> {
     });
     return reply.code(201).send(link);
   });
+
+  app.get("/api/groups/:id/members", async (request) => {
+    const { id } = request.params as { id: string };
+    return listEffectiveMembers(app.prisma, id);
+  });
+
+  app.get("/api/groups/member-of/:objectId", async (request) => {
+    const { objectId } = request.params as { objectId: string };
+    return listMemberOf(app.prisma, objectId);
+  });
+
+  app.post("/api/groups/:id/members", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = request.body as { memberId?: unknown } | null;
+    if (!body || typeof body.memberId !== "string") {
+      throw Object.assign(new Error("memberId is required"), { statusCode: 400, code: "INVALID_MEMBER_REQUEST" });
+    }
+    const created = await addGroupMember(app.prisma, app.clock, id, body.memberId, request.persona.samAccountName);
+    return reply.code(201).send(created);
+  });
+
+  app.delete("/api/groups/:id/members/:memberId", async (request) => {
+    const { id, memberId } = request.params as { id: string; memberId: string };
+    return removeGroupMember(app.prisma, app.clock, id, memberId, request.persona.samAccountName);
+  });
+  
+  
   
   return app;
 }
