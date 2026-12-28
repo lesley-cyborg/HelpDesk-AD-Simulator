@@ -3,15 +3,16 @@ import fp from "fastify-plugin";
 // Consistent error envelope. Domain errors (added P1a+) map code -> HTTP status.
 export const errorsPlugin = fp(async (app) => {
   app.setErrorHandler((error, request, reply) => {
-    // error is typed as unknown by Fastify for safety. Narrow to the expected
-    // shape (no-explicit-any compliant) instead of casting to any.
-    const err = error as { statusCode?: number; code?: string; message?: string };
-    const status = err.statusCode ?? 500;
-    if (status >= 500) request.log.error(error);
-    reply.status(status).send({
+    const err = error as Error & { statusCode?: number; code?: string; reason?: string };
+    const statusCode = err.statusCode ?? 500;
+    const code = err.code ?? "INTERNAL";
+    const reason = err.reason;
+
+    reply.code(statusCode).send({
       error: {
-        code: err.code ?? "INTERNAL",
-        message: err.message ?? "An unknown error occurred",
+        code,
+        message: err.message,
+        ...(reason ? { reason } : {}),
       },
     });
   });

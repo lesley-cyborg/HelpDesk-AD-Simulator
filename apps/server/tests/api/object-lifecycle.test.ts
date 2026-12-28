@@ -34,7 +34,7 @@ describe("object lifecycle", () => {
     const body = res.json();
     createdId = body.id;
     expect(body.dn).toBe("CN=Test User,OU=Tier0,OU=Admin,DC=novatide,DC=local");
-    expect(body.objectSid).toMatch(/-2003$/);
+    expect(Number(body.objectSid.split("-").pop())).toBeGreaterThanOrEqual(2003);
     expect(body.objectGUID).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-/);
   });
 

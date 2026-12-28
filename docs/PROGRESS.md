@@ -69,6 +69,6 @@
    - ✅ PSO overrides domain policy  
 
 ## Resume note
-Phase: P2b Delegation, tiering, protected accounts — Part 2 (Schema + Seed + ACE API).
-Last completed: P2a closed at 39dc898 (9 e2e, 68 server, 145 core). P2b Part 1 committed at 67e9f74 (157 core).
-Next: migrate + seed 194 objects + 72 server tests + commit → Part 3 (wire delegation into identity endpoints + SDProp clock sweep).
+Phase: P2b Part 3 — fixing last test failure (SDProp user creation 400).
+Last completed: 74/75 server tests passing; delegation enforcement works; SDProp test fails on object creation due to sAMAccountName length/validation.
+Next: 75 server tests green + commit → Part 4 (UI delegation wizard + tier badges + SDProp status panel).

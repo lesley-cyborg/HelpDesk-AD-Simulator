@@ -36,6 +36,7 @@ import { createGpoLink, getRsop, gpUpdate, listGpoLinks, resolveEffectivePasswor
   removeGroupMember,
 } from "./modules/directory/groups.service.js";
 import { createAce, deleteAce, listAces } from "./modules/directory/delegation-service.js";
+import { runSdProp } from "./modules/directory/sdprop-service.js";
 
 
 
@@ -238,38 +239,74 @@ export async function buildApp(): Promise<FastifyInstance> {
     }, request.persona.samAccountName);
   });
 
-  app.post("/api/identity/accounts/:id/unlock", async (request) => {
-    const { id } = request.params as { id: string };
-    return unlockAccount(app.prisma, app.clock, id, request.persona.samAccountName);
-  });
-  app.post("/api/identity/accounts/:id/reset", async (request) => {
-    const { id } = request.params as { id: string };
-    const body = request.body as { verificationNote?: unknown; newPassword?: unknown } | null;
-    if (!body || typeof body.verificationNote !== "string") {
-      throw Object.assign(new Error("verificationNote is required"), {
-        statusCode: 400,
-        code: "VERIFICATION_REQUIRED",
-      });
-    }
-    if (body.newPassword !== undefined && typeof body.newPassword !== "string") {
-      throw Object.assign(new Error("newPassword must be a string"), { statusCode: 400, code: "INVALID_RESET_REQUEST" });
-    }
-    return resetPassword(app.prisma, app.clock, id, request.persona.samAccountName, body.verificationNote, body.newPassword);
-  });
-  app.post("/api/identity/accounts/:id/change-password", async (request) => {
-    const { id } = request.params as { id: string };
-    const body = request.body as { credentialValid?: unknown; newPassword?: unknown } | null;
-    if (!body || typeof body.credentialValid !== "boolean") {
-      throw Object.assign(new Error("credentialValid is required"), {
-        statusCode: 400,
-        code: "INVALID_CHANGE_REQUEST",
-      });
-    }
-    if (body.newPassword !== undefined && typeof body.newPassword !== "string") {
-      throw Object.assign(new Error("newPassword must be a string"), { statusCode: 400, code: "INVALID_CHANGE_REQUEST" });
-    }
-    return changePassword(app.prisma, app.clock, id, body.credentialValid, request.persona.samAccountName, body.newPassword);
-  });  
+  // Unlock account route
+  app.post<{ Params: { accountId: string }; Body: { actorId?: string } }>(
+    "/api/identity/accounts/:accountId/unlock",
+    async (request) => {
+      const { accountId } = request.params;
+      const { actorId } = request.body ?? {};
+      
+      return unlockAccount(
+        app.prisma,
+        app.clock,
+        accountId,
+        request.persona.samAccountName,
+        actorId,
+      );
+    },
+  );
+
+  // Reset password route  
+  app.post<{ Params: { accountId: string }; Body: { verificationNote?: string; newPassword?: string; actorId?: string } }>(
+    "/api/identity/accounts/:accountId/reset",
+    async (request) => {
+      const { accountId } = request.params;
+      const { verificationNote, newPassword, actorId } = request.body ?? {};
+      
+      if (!verificationNote || typeof verificationNote !== "string") {
+        throw Object.assign(new Error("verificationNote is required"), {
+          statusCode: 400,
+          code: "VERIFICATION_REQUIRED",
+        });
+      }
+      
+      return resetPassword(
+        app.prisma,
+        app.clock,
+        accountId,
+        verificationNote,
+        request.persona.samAccountName,
+        actorId,
+        newPassword,
+      );
+    },
+  );
+
+  // Change password route
+  app.post<{ Params: { accountId: string }; Body: { credentialValid?: boolean; newPassword?: string; actorId?: string } }>(
+    "/api/identity/accounts/:accountId/change-password",
+    async (request) => {
+      const { accountId } = request.params;
+      const { credentialValid, newPassword, actorId } = request.body ?? {};
+      
+      if (typeof credentialValid !== "boolean") {
+        throw Object.assign(new Error("credentialValid is required"), {
+          statusCode: 400,
+          code: "INVALID_REQUEST",
+        });
+      }
+      
+      return changePassword(
+        app.prisma,
+        app.clock,
+        accountId,
+        credentialValid,
+        request.persona.samAccountName,
+        actorId,
+        newPassword,
+      );
+    },
+  );
   app.get("/api/audit/events", async (request) => {
     const { limit } = request.query as { limit?: string };
     const parsedLimit = limit === undefined ? 100 : Number(limit);
@@ -407,6 +444,16 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.delete("/api/delegation/aces/:aceId", async (request) => {
     const { aceId } = request.params as { aceId: string };
     return deleteAce(app.prisma, aceId);
+  });  
+
+  app.post("/api/simulator/sdprop", async (request) => {
+    const body = request.body as { nowMs?: number; lastRunMs?: number } | null;
+    if (!body) {
+      throw Object.assign(new Error("Request body is required"), { statusCode: 400, code: "INVALID_SDPROP_REQUEST" });
+    }
+    const nowMs = body?.nowMs ?? app.clock.now();
+    const lastRunMs = body?.lastRunMs ?? 0;
+    return runSdProp(app.prisma, nowMs, lastRunMs);
   });  
   
   return app;

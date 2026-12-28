@@ -14,6 +14,7 @@ import type { Rng } from "@hds/core/rng";
 import { shouldUpdateLastLogonTimestamp } from "@hds/core/last-logon";
 import { recordAuditEvent } from "../audit/service.js";
 import { resolveEffectivePasswordPolicy } from "../directory/gpo-service.js";
+import { evaluateDelegation, type Ace, type DelegationContext } from "@hds/core/delegation";
 
 
 const FILETIME_EPOCH_OFFSET = 116_444_736_000_000_000n;
@@ -471,19 +472,24 @@ export async function unlockAccount(
   clock: Clock,
   accountId: string,
   actor: string,
+  actorId?: string,
 ) {
   const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
   if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
     throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
   }
-  // lockoutTime is shared/replicated; clearing it unlocks on every DC. Per-DC
-  // counters are cleared too ([SIMPLIFIED]: real AD resets them as DCs learn of
-  // the unlock; our shared store is instant).
+  
+  // P2b: Check delegation BEFORE performing the action
+  if (actorId) {
+    await checkDelegation(prisma, actorId, "unlockAccount", account.id);
+  }
+  
   await prisma.directoryObject.update({ where: { id: accountId }, data: { lockoutTime: 0n } });
   await prisma.dcObjectState.updateMany({
     where: { directoryObjectId: accountId },
     data: { badPwdCount: 0, badPasswordTime: 0n },
   });
+
   await recordAuditEvent(prisma, {
     eventId: SECURITY_EVENT.USER_UNLOCKED,
     occurredAt: clock.nowIso(),
@@ -495,28 +501,36 @@ export async function unlockAccount(
   return { accountId, unlocked: true };
 }
 
+
 export async function resetPassword(
   prisma: PrismaClient,
   clock: Clock,
   accountId: string,
-  actor: string,
   verificationNote: string,
+  actor: string,
+  actorId?: string,
   newPassword?: string,
 ) {
   const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
   if (!account || account.isDeleted || !["user", "computer", "serviceAccount"].includes(account.objectClass)) {
     throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
   }
+  
+  // P2b: Check delegation FIRST, before any other validation
+  if (actorId) {
+    await checkDelegation(prisma, actorId, "resetPassword", account.id);
+  }
+  
   const { policy } = await resolveEffectivePasswordPolicy(prisma, account.id);
+  
   if (verificationNote.trim().length < 10) {
     throw Object.assign(new Error("Identity verification note required (>= 10 characters)"), {
       statusCode: 400,
       code: "VERIFICATION_REQUIRED",
     });
   }
-  // Admin sets a new password WITHOUT knowing the old one (4724). pwdLastSet=0
-  // forces a change at next logon. Reset does NOT unlock — separate right.
-    if (newPassword !== undefined) {
+
+  if (newPassword !== undefined) {
     const check = evaluatePasswordChange({
       candidate: newPassword,
       samAccountName: account.sAMAccountName ?? "",
@@ -524,7 +538,7 @@ export async function resetPassword(
       policy: policy,
       pwdLastSetMs: fromFileTime(account.pwdLastSet),
       nowMs: clock.now(),
-      isAdminReset: true, // bypasses history  min age; length/complexity still apply
+      isAdminReset: true,
       matchesHistory: await matchesPasswordHistory(prisma, account, newPassword),
     });
     if (!check.ok) {
@@ -536,10 +550,11 @@ export async function resetPassword(
         outcome: "failure",
         details: { reason: check.reason, verification: verificationNote.trim() },
       });
-        throw policyRejection(check.message);
+      throw policyRejection(check.message);
     }
-     await storePassword(prisma, account, newPassword, clock.now());
+    await storePassword(prisma, account, newPassword, clock.now());
   }
+  
   await prisma.directoryObject.update({ where: { id: accountId }, data: { pwdLastSet: 0n } });
   await recordAuditEvent(prisma, {
     eventId: SECURITY_EVENT.PASSWORD_RESET_ATTEMPT,
@@ -558,6 +573,7 @@ export async function changePassword(
   accountId: string,
   credentialValid: boolean,
   actor: string,
+  _actorId?: string, // self-service, no delegation check needed
   newPassword?: string,
 ) {
   const account = await prisma.directoryObject.findUnique({ where: { id: accountId } });
@@ -565,6 +581,7 @@ export async function changePassword(
     throw notFound("ACCOUNT_NOT_FOUND", "Account not found");
   }
   const { policy } = await resolveEffectivePasswordPolicy(prisma, account.id);
+  
   // User proves knowledge of the old/temp password (4723).
   if (!credentialValid) {
     await recordAuditEvent(prisma, {
@@ -580,6 +597,7 @@ export async function changePassword(
       code: "OLD_PASSWORD_INVALID",
     });
   }
+  
   if (newPassword !== undefined) {
     const check = evaluatePasswordChange({
       candidate: newPassword,
@@ -604,6 +622,7 @@ export async function changePassword(
     }
     await storePassword(prisma, account, newPassword, clock.now());
   }
+  
   await prisma.directoryObject.update({
     where: { id: accountId },
     data: { pwdLastSet: toFileTime(clock.now()) },
@@ -617,4 +636,57 @@ export async function changePassword(
     details: { operation: "change" },
   });
   return { accountId, mustChangePassword: false, pwdLastSet: clock.nowIso() };
+}
+
+async function buildDelegationContext(prisma: PrismaClient): Promise<DelegationContext> {
+  const [aces, groups, objects] = await Promise.all([
+    prisma.accessControlEntry.findMany(),
+    prisma.groupMember.findMany({ select: { groupId: true, memberId: true } }),
+    prisma.directoryObject.findMany({
+      where: { adminCount: 1, isDeleted: false },
+      select: { id: true },
+    }),
+  ]);
+  const principalGroups = new Map<string, string[]>();
+  for (const g of groups) {
+    const list = principalGroups.get(g.memberId) ?? [];
+    list.push(g.groupId);
+    principalGroups.set(g.memberId, list);
+  }
+  // [SIMPLIFIED] ancestor chain: walk parentId up to domain root.
+  const ancestorChain = new Map<string, string[]>();
+  const allObjects = await prisma.directoryObject.findMany({ select: { id: true, parentId: true } });
+  const byId = new Map(allObjects.map((o) => [o.id, o]));
+  for (const obj of allObjects) {
+    const chain: string[] = [];
+    let cur = obj.parentId;
+    while (cur) {
+      chain.push(cur);
+      cur = byId.get(cur)?.parentId ?? null;
+    }
+    ancestorChain.set(obj.id, chain.reverse());
+  }
+  return {
+    aces: aces as Ace[],
+    principalGroups,
+    ancestorChain,
+    protectedObjectIds: new Set(objects.map((o) => o.id)),
+  };
+}
+
+async function checkDelegation(
+  prisma: PrismaClient,
+  actorId: string,
+  right: "resetPassword" | "unlockAccount",
+  targetId: string,
+) {
+  const ctx = await buildDelegationContext(prisma);
+  const decision = evaluateDelegation(ctx, actorId, right, targetId);
+  if (!decision.allowed) {
+    throw Object.assign(
+      new Error(`Delegation denied: ${decision.reason}`),
+      { statusCode: 403, code: "DELEGATION_DENIED", reason: decision.reason },
+    );
+  }
+  return decision;
 }

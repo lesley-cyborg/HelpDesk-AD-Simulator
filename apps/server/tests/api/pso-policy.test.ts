@@ -8,9 +8,6 @@ const DOMAIN_ID = "domain-novatide";
 const ADMIN = "user-administrator";
 const NOTE = "Verified employee ID and manager callback";
 const DAY_MS = 24 * 60 * 60 * 1000;
-// Administrator is a persistent seeded account and change (4723) enforces
-// history, so a fixed password would collide on the second run. Unique per run:
-// 19 chars, 4 character categories, contains no token of "Administrator".
 const COMPLIANT_PASSWORD = `Str0ng!${randomUUID().slice(0, 8)}Pass`;
 
 let app: FastifyInstance;
@@ -67,6 +64,13 @@ describe("P2a PSO precedence", () => {
   });
 
   it("accepts a compliant 17-char password for Administrator", async () => {
+    // PSO minPwdAge = 1 day; fast-forward past it
+    await app.inject({
+      method: "POST",
+      url: "/api/simulator/fast-forward",
+      payload: { ms: 2 * 24 * 60 * 60 * 1000 },
+    });
+
     const res = await change(COMPLIANT_PASSWORD);
     expect(res.statusCode, res.body).toBe(200);
   });
@@ -78,7 +82,7 @@ describe("P2a PSO precedence", () => {
         id,
         displayName: "Direct PSO",
         domainId: DOMAIN_ID,
-        precedence: 99, // worse number, but linked straight to the user
+        precedence: 99,
         minPwdLength: 20,
         pwdHistoryLength: 24,
         maxPwdAgeMs: BigInt(30 * DAY_MS),
