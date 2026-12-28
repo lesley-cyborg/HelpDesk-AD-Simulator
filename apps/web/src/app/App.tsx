@@ -127,6 +127,57 @@ function DomainRootCard() {
   );
 }
 
+function DelegationSection({ objectId }: { objectId: string }) {
+  const aces = useQuery({
+    queryKey: ["delegation-aces", objectId],
+    queryFn: () =>
+      apiGet<
+        {
+          id: string;
+          principalId: string;
+          right: string;
+          inherits: boolean;
+          deny: boolean;
+        }[]
+      >(`/api/delegation/aces/${objectId}`),
+  });
+
+  if (aces.isLoading) return <div className="text-slate-400">Loading delegation…</div>;
+  if (aces.error) return <div className="text-red-400">Failed to load delegation</div>;
+
+  return (
+    <div className="rounded border border-slate-700 bg-slate-800/60 p-4" data-testid="delegation-section">
+      <h3 className="mb-2 text-sm font-semibold text-slate-300">Delegation (ACEs)</h3>
+      {aces.data && aces.data.length > 0 ? (
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-slate-400">
+            <tr>
+              <th className="py-1">Principal</th>
+              <th className="py-1">Right</th>
+              <th className="py-1">Inherits</th>
+              <th className="py-1">Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {aces.data.map((ace) => (
+              <tr key={ace.id} className="border-t border-slate-700">
+                <td className="py-1 font-mono text-xs text-slate-300">{ace.principalId}</td>
+                <td className="py-1 text-slate-100">{ace.right}</td>
+                <td className="py-1 text-slate-300">{ace.inherits ? "yes" : "no"}</td>
+                <td className={ace.deny ? "py-1 text-red-400" : "py-1 text-emerald-400"}>
+                  {ace.deny ? "deny" : "allow"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="text-xs text-slate-500">No delegation configured for this OU.</p>
+      )}
+    </div>
+  );
+}
+
 function ObjectDetailPanel({ objectId }: { objectId: string }) {
   const { data, isLoading, error } = useQuery<ObjectDetail>({
     queryKey: ["object", objectId],
@@ -210,6 +261,44 @@ function ObjectDetailPanel({ objectId }: { objectId: string }) {
             ))}
           </div>
         </div>
+      )}
+
+      {/* P2b: Tier badge for users */}
+      {data.objectClass === "user" && data.tier !== null && data.tier !== undefined && (
+        <div className="rounded border border-slate-700 bg-slate-800/60 p-4">
+          <h3 className="mb-2 text-sm font-semibold text-slate-300">Access Tier</h3>
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded px-3 py-1 text-sm font-bold ${
+                data.tier === 0
+                  ? "bg-red-900 text-red-200"
+                  : data.tier === 1
+                    ? "bg-yellow-900 text-yellow-200"
+                    : "bg-blue-900 text-blue-200"
+              }`}
+              data-testid="tier-badge"
+            >
+              Tier {data.tier}
+            </span>
+            <span className="text-xs text-slate-400">
+              {data.tier === 0
+                ? "Domain/Forest Admin — highest privilege"
+                : data.tier === 1
+                  ? "Server/App Admin"
+                  : "Workstation/Help Desk"}
+            </span>
+          </div>
+          {data.adminCount === 1 && (
+            <p className="mt-2 text-xs text-amber-400">
+              ⚠ Protected account (adminCount=1). SDProp enforces AdminSDHolder permissions.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* P2b: Delegation section for OUs */}
+      {data.objectClass === "ou" && (
+        <DelegationSection objectId={data.id} />
       )}
 
       {(data.department || data.title || data.mail) && (
@@ -628,6 +717,12 @@ function IdentityLockoutPanel() {
       await queryClient.invalidateQueries({ queryKey: ["identity-state", selectedAccountId] });
     },
   });
+  const sdprop = useMutation({
+    mutationFn: () => apiPost<{ stampedCount: number; stampedIds: string[] }>("/api/simulator/sdprop", {}),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["identity-state", selectedAccountId] });
+    },
+  });
 
   const [verificationNote, setVerificationNote] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
@@ -851,7 +946,20 @@ function IdentityLockoutPanel() {
         >
           Advance virtual time 30 minutes
         </button>
+        <button
+          type="button"
+          disabled={sdprop.isPending}
+          onClick={() => sdprop.mutate()}
+          className="ml-2 mb-3 rounded border border-purple-600 px-3 py-1 text-xs text-purple-200 disabled:opacity-50"
+        >
+          Run SDProp (stamp adminCount)
+        </button>
         {advanceClock.error && <p className="text-red-400">Could not advance virtual time: {String(advanceClock.error)}</p>}
+        {sdprop.data && (
+          <p className="mb-2 text-xs text-purple-300" data-testid="sdprop-result">
+            SDProp stamped {sdprop.data.stampedCount} account(s).
+          </p>
+        )}
         {state.error && <p className="text-red-400">Failed to load state: {String(state.error)}</p>}
         {state.data && (
           <>

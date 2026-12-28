@@ -35,6 +35,14 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (app) {
+    // Fix at source: this suite resets FINANCE_USER, which sets pwdLastSet=0.
+    // e2e shares dev.db, so leaving it cleared breaks the logon-success test.
+    await app.prisma.directoryObject.update({
+      where: { id: FINANCE_USER },
+      data: {
+        pwdLastSet: BigInt(app.clock.now()) * 10_000n + 116_444_736_000_000_000n,
+      },
+    });
     if (createdTestUserId) {
       await app.prisma.groupMember.deleteMany({ where: { memberId: createdTestUserId } });
       await app.prisma.auditEvent.deleteMany({ where: { targetId: createdTestUserId } });

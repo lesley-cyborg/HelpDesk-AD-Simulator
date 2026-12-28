@@ -318,6 +318,7 @@ export async function getObjectById(prisma: PrismaClient, id: string): Promise<O
       userAccountControl: obj.userAccountControl,
       primaryGroupId: obj.primaryGroupId,
       adminCount: obj.adminCount,
+      tier: obj.tier,
       pwdLastSet: obj.pwdLastSet.toString(),
       accountExpires: obj.accountExpires.toString(),
     }),

@@ -60,6 +60,8 @@ export interface ObjectDetail {
   pwdLastSet?: number;
   accountExpires?: number;
   protectFromDeletion?: boolean;
+  tier: number | null;
+  adminCount: number | null;
 }
 
 export function getDomainObject(id: string): Promise<ObjectDetail> {

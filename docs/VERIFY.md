@@ -16,6 +16,16 @@
   `pnpm audit --audit-level high` (no advisories).
   Revisit when Prisma updates @prisma/config (prisma/orm#30052).
 
+
+
+## P2b — Delegation and SDProp
+- AdminSDHolder template contents and which groups trigger protection (verify
+  RID list matches real AD: 512 Domain Admins, 518 Schema Admins, 519 Enterprise
+  Admins, 544 Administrators, plus operators groups).
+- SDProp interval is 60 minutes on PDC Emulator only; other DCs do not run it.
+- Whether `adminCount` can be manually cleared or if SDProp re-stamps it on the
+  next cycle (real AD: SDProp re-stamps if the user is still in a protected group).
+
 ## P2a: Groups & Group Policy
 - [ ] Open Group Policy panel
 - [ ] Select Administrator → RSoP shows Default Domain Policy

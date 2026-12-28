@@ -455,6 +455,20 @@ export async function buildApp(): Promise<FastifyInstance> {
     const lastRunMs = body?.lastRunMs ?? 0;
     return runSdProp(app.prisma, nowMs, lastRunMs);
   });  
+
+  // Test helper: reset Administrator's password state
+  app.post("/api/identity/accounts/user-administrator/reset-password-state", async (request) => {
+    const body = request.body as { nowMs?: number } | null;
+    if (!body) {
+      throw Object.assign(new Error("Request body is required"), { statusCode: 400, code: "INVALID_RESET_PASSWORD_STATE_REQUEST" });
+    }
+    const nowMs = body?.nowMs ?? app.clock.now();
+    await app.prisma.directoryObject.update({
+      where: { id: "user-administrator" },
+      data: { pwdLastSet: nowMs },
+    });
+    return { success: true };
+  });  
   
   return app;
 }

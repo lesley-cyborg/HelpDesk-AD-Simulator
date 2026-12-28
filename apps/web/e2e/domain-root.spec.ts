@@ -22,9 +22,8 @@ test("clicking a directory object opens its properties", async ({ page }) => {
   await expect(main.getByText("DONT_EXPIRE_PASSWORD")).toBeVisible();
 });
 
-// FIX 1: own fixture. Tests 4 and 5 mutate Administrator's password state, so
-// this test uses a seeded employee that no other spec touches. Without this it
-// inherits pwdLastSet=0 from the previous run and fails at the must-change gate.
+// P1b slice: identity simulator uses a seeded employee (user-1000) to avoid
+// pollution from tests that mutate Administrator's password state.
 test("identity simulator records a successful logon and its audit event", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("nav-identity-lockout").click();
@@ -32,13 +31,20 @@ test("identity simulator records a successful logon and its audit event", async 
   await expect(panel).toBeVisible();
   await panel.getByLabel("Account").selectOption("user-1000");
   await panel.getByLabel("Domain controller").selectOption("dc-nvt-dc01");
+  // Precondition: the API suite may leave this account with pwdLastSet=0.
+  // A change with an EMPTY password only touches pwdLastSet — no policy check,
+  // no history row — so this is safe to run on every invocation.
+  await panel.getByRole("button", { name: "User changes password (4723)" }).click();
+  await expect(panel.getByTestId("action-message")).toContainText("4723");
   await panel.getByRole("button", { name: "Simulate valid credential" }).click();
   await expect(panel.getByTestId("logon-result")).toHaveText("Logon succeeded.");
   await expect(panel.getByText(/Event 4624/).first()).toBeVisible();
   await expect(panel.getByTestId("replication-metadata").getByText(/lastLogonTimestamp/).first()).toBeVisible();
 });
 
-// Self-cleaning: ends with a change, which sets pwdLastSet to "now".
+// P1b slice: help-desk reset sets pwdLastSet=0, forcing a password change before
+// the next logon succeeds (0xC0000224). Self-cleaning: ends with a change that
+// restores pwdLastSet to "now".
 test("help desk reset forces a password change before logon succeeds", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("nav-identity-lockout").click();
@@ -61,6 +67,8 @@ test("help desk reset forces a password change before logon succeeds", async ({ 
   await expect(panel.getByTestId("logon-result")).toHaveText("Logon succeeded.");
 });
 
+// P1b slice: password policy enforcement. Uses Administrator (PSO-protected) to
+// verify the 14-char minimum from the privileged PSO.
 test("password policy rejects a weak reset and accepts a compliant one", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("nav-identity-lockout").click();
@@ -83,7 +91,7 @@ test("password policy rejects a weak reset and accepts a compliant one", async (
   await panel.getByRole("button", { name: "Simulate valid credential" }).click();
   await expect(panel.getByTestId("logon-result")).toContainText("must be changed");
 
-  // FIX 2: teardown. Clear the must-change flag so the next run starts clean.
+  // Teardown: clear the must-change flag so the next run starts clean.
   // A change with NO new password touches only pwdLastSet — no hash, no history
   // row — so repeated runs never collide with password history.
   await panel.getByLabel("New password").fill("");

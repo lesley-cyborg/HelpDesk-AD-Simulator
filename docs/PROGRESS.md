@@ -69,6 +69,6 @@
    - ✅ PSO overrides domain policy  
 
 ## Resume note
-Phase: P2b Part 3 — fixing last test failure (SDProp user creation 400).
-Last completed: 74/75 server tests passing; delegation enforcement works; SDProp test fails on object creation due to sAMAccountName length/validation.
-Next: 75 server tests green + commit → Part 4 (UI delegation wizard + tier badges + SDProp status panel).
+Phase: P2b Delegation, tiering, protected accounts — Part 4 (UI + acceptance e2e).
+Last completed: Part 3 committed at 3882a1e (75 server / 157 core); delegation enforcement, SDProp sweep, and ACE API all working.
+Next: 75 server + 12 e2e green + commit → P2b DONE, open P2c (infrastructure views + protocol traces).

@@ -183,4 +183,19 @@ Append every phase; never delete history.
 - **Refresh cadence**: 90 ± 30 min (clients/servers), 5 min (DCs)
 - **gpupdate /force**: Reapplies all settings, not just changed
 
+## P2b — Delegation, tiering, protected accounts
+- Real: AdminSDHolder/SDProp runs every 60 min on PDC Emulator, stamps adminCount=1
+  on protected group members, overwrites ACL. Simulated: `POST /api/simulator/sdprop`
+  triggers the sweep; protected groups identified by RID (512, 518, 519, 544).
+- Real: OU delegation grants specific rights (reset password, unlock, etc.) to
+  principals. Simulated: `AccessControlEntry` model with principalId, right,
+  scopeObjectId, inherits, deny flags.
+- Real: Tier model (0/1/2) isolates credentials by privilege level. Simulated:
+  `tier` field on DirectoryObject; UI shows badges; no cross-tier host enforcement
+  yet (would require computer object tier tracking).
+- [SIMPLIFIED] SDProp ACL overwrite is not modeled; we only stamp adminCount=1.
+  Real AD replaces the entire security descriptor from AdminSDHolder template.
+- [SIMPLIFIED] Delegation check uses `actorId` from request body; real AD uses
+  the authenticated caller's token. P1b tests pass `actorId` explicitly.
+
 
