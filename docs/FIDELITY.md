@@ -210,4 +210,19 @@ Append every phase; never delete history.
 - [SIMPLIFIED] The rule reports a violation; it does not block the logon. Real
   enforcement needs authentication-policy silos / logon restrictions.
 
+## P2c Part 1 — Kerberos ticket semantics
+- Real: TGT 10 h, renewal to 7 days, service ticket 10 h, skew tolerance 5 min.
+  Simulated: identical constants in `KERBEROS_POLICY`; pure functions take
+  `nowMs` so the virtual clock drives every decision.
+- Real: renewal does not extend the absolute renew-till. Simulated: `renewTgt`
+  copies `renewUntilMs` unchanged — a day-6 renewal still dies on day 7.
+- Real: a service ticket cannot outlive its TGT. Simulated: lifetime is
+  `min(10 h, TGT remaining)`.
+- [SIMPLIFIED] No crypto, no AP-REQ/AP-REP, no ticket flags. Service tickets
+  inherit the TGT renewal window instead of modelling RENEWABLE individually.
+- [SIMPLIFIED] `accountExpiresAtMs: null` means never; real AD uses 0 and
+  int64-max sentinels.
+- [ASSUMPTION] Failure-check order is skew -> pre-auth -> account state, so an
+  unauthenticated caller cannot probe account existence. Logged in VERIFY.md.  
+
 

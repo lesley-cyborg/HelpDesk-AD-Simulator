@@ -69,6 +69,6 @@
    - ✅ PSO overrides domain policy  
 
 ## Resume note
-Phase: P2b Part 5b — tier-crossing UI + acceptance e2e + phase close.
-Last completed: Part 5a verified green (81 server / 157 core / 12 e2e, lint + structure clean, seed 198/157, pnpm audit --prod clean).
-Next: 13 e2e green + commit → P2b DONE, open P2c (infrastructure views + protocol traces).
+Phase: P2c Part 1 of 2 — Kerberos core (ticket lifetimes, skew, failure reasons).
+Last completed: P2b CLOSED (81 server / 157 core / 13 e2e, docs + glossary verified, pushed).
+Next: 176 core tests green + commit → Part 2 of 2 (core/dns SRV selection) → then 2c-2 schema/API.

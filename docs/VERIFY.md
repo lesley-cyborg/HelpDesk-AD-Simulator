@@ -115,5 +115,17 @@
 - [ ] Check password policy hint → Administrator shows "14 characters" (PSO)
 - [ ] Check password policy hint → regular user shows "7 characters" (domain default)
 
+## P2c — Kerberos
+- Check ordering in AS-REQ: does a real KDC evaluate the pre-auth timestamp
+  (skew) before verifying the pre-auth proof, and verify the proof before
+  returning account-state errors (disabled / locked / expired)? Our order is
+  skew -> pre-auth -> account state.
+- Which KRB error code a Windows KDC actually returns for each account state:
+  KDC_ERR_CLIENT_REVOKED vs KDC_ERR_NAME_EXP vs a generic pre-auth failure.
+- Whether a service ticket's endtime is always clamped to the TGT endtime, and
+  how the RENEWABLE / RENEWABLE-OK flags affect the service ticket's renew-till.
+- Boundary behaviour at exactly the skew tolerance and exactly ticket expiry
+  (we treat exactly-5-minutes as tolerated and exactly-expiry as expired).
+
 
 
