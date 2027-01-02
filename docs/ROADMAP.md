@@ -97,4 +97,9 @@ WMI/loopback, Recycle Bin restore, CSAT, CSV import, real read-only LDAP facade.
   nested-block diff lost the `!check.ok` guard, `storePassword`, and a closing
   brace, breaking all 15 suites.
 
-  
+- Seed RID allocation: fixtures use hardcoded RIDs (2000-2003, 3001-3003) while
+  the create-object endpoint allocates sequentially from the same space. A fresh
+  fixture whose RID was already consumed by a test-created row fails to seed with
+  P2002 on objectSid. Reserve an explicit fixture band the allocator skips, or
+  derive fixture RIDs from max+1 at seed time.
+
