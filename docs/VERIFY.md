@@ -139,5 +139,15 @@
 - Whether a client retries the next SRV target on connection failure, and how
   many it tries before giving up.
 
+## P2c — logon trace ordering
+- Confirm the real client order: SRV lookup, then AS-REQ, then TGS-REQ, then the
+  LDAP bind — and whether a cached valid TGT genuinely suppresses the AS-REQ on
+  a subsequent logon (our `skipped` outcome).
+- Confirm which conversation reports clock skew: we fail at AS-REQ, not DNS.
+- Whether an LDAP simple bind can still fail after a successful TGS-REQ (e.g.
+  signing/channel-binding requirements). We model it as always succeeding.
+- Whether the client retries the next SRV target on Kerberos failure as well as
+  on connection failure; we only retry within the DNS step.
+
 
 

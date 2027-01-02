@@ -69,6 +69,6 @@
    - ✅ PSO overrides domain policy  
 
 ## Resume note
-Phase: P2c Part 2 of 2 — DNS core (SRV ordering + service resolution).
-Last completed: Part 1 Kerberos core green (179 core tests, tsc/lint/structure clean).
-Next: 193 core tests green + commit → 2c-2 (schema: DNS records + shares, FSMO/GC, trace API).
+Phase: P2c Part 2a — logon-trace builder (pure core).
+Last completed: Kerberos + DNS cores green at c53c7e3 (193 core tests); remote URL corrected to AD-Simulator.git; AD_PORT export name and schema gaps confirmed.
+Next: 208 core tests green + commit → Part 2b (migration: DnsRecord + Share models, DomainController FSMO/GC/isOnline; seed; trace API).

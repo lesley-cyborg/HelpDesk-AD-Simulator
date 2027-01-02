@@ -233,5 +233,21 @@ Append every phase; never delete history.
 - Real: one DC down, clients use another. Simulated: unavailable targets are skipped and the next ordered candidate is returned. 
 - [SIMPLIFIED] No resolver, no caching/TTL, no recursion, no site-scoped locator names, no alternate-DNS fallback. A reachable-but-wrong server fails at once. - [SIMPLIFIED] Weighted choice takes an injected `RandomInt` callback rather than importing the RNG module, keeping the function pure and pinnable in tests.
 
-
+## P2c Part 2a — logon trace
+- Real: a domain logon is four separate conversations — DNS SRV lookup (53),
+  Kerberos AS-REQ (88), TGS-REQ (88), LDAP bind (389). Simulated: `buildLogonTrace`
+  composes the DNS and Kerberos cores into ordered, port-labelled steps and
+  reports which step failed.
+- Real: an expired TGT cannot be reused; the client must authenticate again.
+  Simulated: a valid cached TGT marks AS-REQ `skipped`; an expired one re-runs
+  AS-REQ with "re-authentication required" in the detail.
+- Real: a client with a wrong DNS server cannot locate AD even when every DC is
+  healthy. Simulated: the trace stops at `dns-srv` with `not-authoritative` and
+  never reaches Kerberos.
+- Real: one DC down, clients use another. Simulated: `availableTargets` filters
+  the ordered SRV list, so the surviving DC is chosen and the trace completes.
+- [SIMPLIFIED] The LDAP bind step always succeeds once a service ticket exists;
+  no separate bind credential check, no SASL, no LDAPS variant.
+- [ASSUMPTION] Ports are injected (`TracePorts`) rather than imported from
+  shared, keeping this module dependency-free. The server supplies `AD_PORT`.
 
