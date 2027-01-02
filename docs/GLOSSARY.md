@@ -51,3 +51,18 @@
 - **Refresh cadence** — ~90 min ± up to 30 min on clients/servers; every 5 min on DCs.
 - **PSO** — Password Settings Object: fine-grained password policy that *replaces* the domain policy for its targets.
 - **Precedence (PSO)** — lowest number wins; a PSO linked directly to a user outranks a group-linked one.  
+
+- **ACE (Access Control Entry)** — one allow/deny grant for a principal on a
+  scoped object; the unit OU delegation is built from.
+- **AdminSDHolder** — a template object whose permissions are copied onto
+  protected accounts, so OU delegation cannot grant rights over them.
+- **SDProp** — the process that performs that copy, every 60 min on the PDC
+  Emulator, stamping `adminCount=1`.
+- **Tier 0 / 1 / 2** — credential isolation bands: 0 = AD/DCs, 1 = servers/apps,
+  2 = workstations. A credential is only used on assets of its own tier.
+- **Tier crossing** — using a higher-tier credential on a lower-tier host;
+  exposes that credential to whatever compromises the host.
+
+
+
+

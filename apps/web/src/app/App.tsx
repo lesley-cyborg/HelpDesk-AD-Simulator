@@ -3,6 +3,7 @@ import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tan
 import { GroupPolicyPanel } from "./GroupPolicyPanel.js";
 import { queryClient } from "../lib/query.js";
 import { apiGet, apiPost, getDomainObject, type DomainRoot, type ObjectDetail } from "../lib/api.js";
+import { TierCheckSection } from "./TierCheckSection.js";
 
 // Locked nav per the brief: future items show their unlock phase, never dead links.
 const NAV_SECTIONS = [
@@ -263,8 +264,9 @@ function ObjectDetailPanel({ objectId }: { objectId: string }) {
         </div>
       )}
 
-      {/* P2b: Tier badge for users */}
-      {data.objectClass === "user" && data.tier !== null && data.tier !== undefined && (
+      {/* P2b: Tier badge for users and computers */}
+      {(data.objectClass === "user" || data.objectClass === "computer") &&
+        data.tier !== null && data.tier !== undefined && (
         <div className="rounded border border-slate-700 bg-slate-800/60 p-4">
           <h3 className="mb-2 text-sm font-semibold text-slate-300">Access Tier</h3>
           <div className="flex items-center gap-2">
@@ -300,6 +302,9 @@ function ObjectDetailPanel({ objectId }: { objectId: string }) {
       {data.objectClass === "ou" && (
         <DelegationSection objectId={data.id} />
       )}
+
+     {/* P2b Part 5b: tier-crossing check on a host */}
+     {data.objectClass === "computer" && <TierCheckSection hostId={data.id} />}
 
       {(data.department || data.title || data.mail) && (
         <div className="rounded border border-slate-700 bg-slate-800/60 p-4">

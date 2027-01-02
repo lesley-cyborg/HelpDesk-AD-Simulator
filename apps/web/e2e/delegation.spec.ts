@@ -40,9 +40,30 @@ test.describe("P2b Delegation UI", () => {
 
     const delegation = detail.getByTestId("delegation-section");
     await expect(delegation).toBeVisible();
-    // The table renders ace.right verbatim, not a humanised label.
     await expect(delegation).toContainText("resetPassword");
     await expect(delegation).toContainText("unlockAccount");
     await expect(delegation).toContainText("user-hd-tier1");
+  });
+
+  test("flags a Tier-0 credential on a Tier-2 workstation", async ({ page }) => {
+    await page.goto("/");
+    await openObjectByCn(page, "NVT-WS01");
+
+    const detail = page.getByTestId("object-detail");
+    await expect(detail).toBeVisible();
+    await expect(detail.getByTestId("tier-badge")).toContainText("Tier 2");
+
+    const section = detail.getByTestId("tier-check-section");
+    await section.getByLabel("Credential").selectOption("user-tier0-admin");
+    await section.getByRole("button", { name: "Check tier crossing" }).click();
+
+    const result = section.getByTestId("tier-check-result");
+    await expect(result).toContainText("FLAGGED", { timeout: 30_000 });
+    await expect(result).toContainText("credential exposure risk");
+
+    // Same-tier credential on the same host is permitted.
+    await section.getByLabel("Credential").selectOption("user-ws-tier2");
+    await section.getByRole("button", { name: "Check tier crossing" }).click();
+    await expect(result).toContainText("PERMITTED", { timeout: 30_000 });
   });
 });

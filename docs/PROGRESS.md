@@ -69,6 +69,6 @@
    - ✅ PSO overrides domain policy  
 
 ## Resume note
-Phase: P2b Part 5a — Tier-2 account + tiered computers + tier-check endpoint.
-Last completed: Part 4 at edc46fc (75 server / 157 core / 12 e2e). Gaps found: no Tier-2 object, no computers seeded, tierViolation had zero callers.
-Next: 81 server tests + commit → Part 5b (tier-check UI panel + crossing e2e) → P2b DONE.
+Phase: P2b Part 5b — tier-crossing UI + acceptance e2e + phase close.
+Last completed: Part 5a verified green (81 server / 157 core / 12 e2e, lint + structure clean, seed 198/157, pnpm audit --prod clean).
+Next: 13 e2e green + commit → P2b DONE, open P2c (infrastructure views + protocol traces).
