@@ -539,7 +539,9 @@ export async function resetPassword(
       pwdLastSetMs: fromFileTime(account.pwdLastSet),
       nowMs: clock.now(),
       isAdminReset: true,
-      matchesHistory: await matchesPasswordHistory(prisma, account, newPassword),
+      // Admin reset bypasses history, so this scan's result is discarded.
+      // Skipping it saves ~25 deliberate scrypt hashes per reset.
+      matchesHistory: false,    
     });
     if (!check.ok) {
       await recordAuditEvent(prisma, {

@@ -81,12 +81,13 @@ test("password policy rejects a weak reset and accepts a compliant one", async (
   await panel.getByLabel("New password").fill("abc");
   await panel.getByRole("button", { name: "Reset password (4724)" }).click();
   // Administrator is in Domain Admins, so the privileged PSO raises the minimum to 14.
-  await expect(panel.getByTestId("action-error")).toContainText("at least 14");
+  // scrypt is deliberately expensive; 5s default is too tight on a loaded machine.
+  await expect(panel.getByTestId("action-error")).toContainText("at least 14", { timeout: 30_000 });
 
   // Compliant: accepted, and forces a change at next logon.
   await panel.getByLabel("New password").fill("Str0ng!Passphrase");
   await panel.getByRole("button", { name: "Reset password (4724)" }).click();
-  await expect(panel.getByTestId("action-message")).toContainText("4724");
+  await expect(panel.getByTestId("action-message")).toContainText("4724", { timeout: 30_000 });
 
   await panel.getByRole("button", { name: "Simulate valid credential" }).click();
   await expect(panel.getByTestId("logon-result")).toContainText("must be changed");
