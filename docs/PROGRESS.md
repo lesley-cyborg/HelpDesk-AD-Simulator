@@ -69,6 +69,6 @@
    - ✅ PSO overrides domain policy  
 
 ## Resume note
-Phase: P2b Delegation, tiering, protected accounts — Part 4 (UI + acceptance e2e).
-Last completed: Part 3 committed at 3882a1e (75 server / 157 core); delegation enforcement, SDProp sweep, and ACE API all working.
-Next: 75 server + 12 e2e green + commit → P2b DONE, open P2c (infrastructure views + protocol traces).
+Phase: P2b Part 5a — Tier-2 account + tiered computers + tier-check endpoint.
+Last completed: Part 4 at edc46fc (75 server / 157 core / 12 e2e). Gaps found: no Tier-2 object, no computers seeded, tierViolation had zero callers.
+Next: 81 server tests + commit → Part 5b (tier-check UI panel + crossing e2e) → P2b DONE.

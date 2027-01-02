@@ -198,4 +198,16 @@ Append every phase; never delete history.
 - [SIMPLIFIED] Delegation check uses `actorId` from request body; real AD uses
   the authenticated caller's token. P1b tests pass `actorId` explicitly.
 
+## P2b Part 5a — tier-crossing rule wired end-to-end
+- Real: a credential may only be used on assets of its own tier (0 = DC/AD,
+  1 = servers, 2 = workstations). Simulated: `POST /api/delegation/tier-check`
+  reads `tier` from both directory objects and calls core `tierViolation`.
+- [ASSUMPTION] Computer placement: DC in `ou-domain-controllers`, server and
+  workstation in `ou-it`. Real AD uses dedicated Servers / Workstations OUs.
+- [ASSUMPTION] `hd.tier1` is labelled Tier 1. Microsoft's guidance is that
+  account management inherits the tier of the accounts managed, so a help desk
+  that can reset Tier-0 accounts is effectively Tier 0. [VERIFY] on Learn.
+- [SIMPLIFIED] The rule reports a violation; it does not block the logon. Real
+  enforcement needs authentication-policy silos / logon restrictions.
+
 

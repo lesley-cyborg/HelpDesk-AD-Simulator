@@ -89,3 +89,12 @@ WMI/loopback, Recycle Bin restore, CSAT, CSV import, real read-only LDAP facade.
   (overlapping coverage; keep the richer one).
 - eslint-plugin-react-hooks; shadcn/ui vendored into components/ui; dark-mode toggle.
 - GPO authoring UI + group-membership editor (P2a acceptance covered by API tests).
+
+- Password-hash cost ordering: run cheap policy checks (length/complexity/name/
+  age) before `matchesPasswordHistory`, and skip the history scan entirely on
+  admin reset where history is bypassed. Saves ~25 scrypt calls per rejected
+  change. Needs a full-function rewrite verified against the real file — a
+  nested-block diff lost the `!check.ok` guard, `storePassword`, and a closing
+  brace, breaking all 15 suites.
+
+  

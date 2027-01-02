@@ -1,4 +1,67 @@
 import type { PrismaClient } from "@prisma/client";
+import { tierViolation, type Tier } from "@hds/core/delegation";
+
+const VALID_TIERS: readonly number[] = [0, 1, 2];
+
+function asTier(value: number | null, label: string): Tier {
+  if (value === null || !VALID_TIERS.includes(value)) {
+    throw httpError(
+      400,
+      "TIER_NOT_ASSIGNED",
+      `${label} has no tier assigned (expected 0, 1 or 2)`,
+    );
+  }
+  return value as Tier;
+}
+
+export interface TierCheckResult {
+  credentialId: string;
+  credentialTier: Tier;
+  hostId: string;
+  hostTier: Tier;
+  violation: boolean;
+  reason: string;
+}
+
+/**
+ * Microsoft's tier model: a credential may only be used on an asset of its own
+ * tier. A Tier-0 credential on a Tier-2 workstation can be scraped from that
+ * host's memory, so one phished desktop would own the forest.
+ */
+export async function checkTierUsage(
+  prisma: PrismaClient,
+  credentialId: string,
+  hostId: string,
+): Promise<TierCheckResult> {
+  const [credential, host] = await Promise.all([
+    prisma.directoryObject.findUnique({ where: { id: credentialId } }),
+    prisma.directoryObject.findUnique({ where: { id: hostId } }),
+  ]);
+  if (!credential || credential.isDeleted) {
+    throw httpError(404, "CREDENTIAL_NOT_FOUND", "Credential account not found");
+  }
+  if (!host || host.isDeleted) {
+    throw httpError(404, "HOST_NOT_FOUND", "Host not found");
+  }
+  if (host.objectClass !== "computer") {
+    throw httpError(400, "HOST_NOT_A_COMPUTER", "Tier checks require a computer host");
+  }
+
+  const credentialTier = asTier(credential.tier, "Credential");
+  const hostTier = asTier(host.tier, "Host");
+  const violation = tierViolation({ credentialTier, hostTier });
+
+  return {
+    credentialId,
+    credentialTier,
+    hostId,
+    hostTier,
+    violation,
+    reason: violation
+      ? `Tier ${credentialTier} credential used on a Tier ${hostTier} host — credential exposure risk`
+      : `Same tier (${credentialTier}) — permitted`,
+  };
+}
 
 function httpError(statusCode: number, code: string, message: string): Error {
   return Object.assign(new Error(message), { statusCode, code });

@@ -35,7 +35,8 @@ import { createGpoLink, getRsop, gpUpdate, listGpoLinks, resolveEffectivePasswor
   listMemberOf,
   removeGroupMember,
 } from "./modules/directory/groups.service.js";
-import { createAce, deleteAce, listAces } from "./modules/directory/delegation-service.js";
+import { checkTierUsage, createAce, deleteAce, listAces } from "./modules/directory/delegation-service.js";
+
 import { runSdProp } from "./modules/directory/sdprop-service.js";
 
 
@@ -445,6 +446,17 @@ export async function buildApp(): Promise<FastifyInstance> {
     const { aceId } = request.params as { aceId: string };
     return deleteAce(app.prisma, aceId);
   });  
+
+  app.post("/api/delegation/tier-check", async (request) => {
+   const body = request.body as { credentialId?: unknown; hostId?: unknown } | null;
+    if (!body || typeof body.credentialId !== "string" || typeof body.hostId !== "string") {
+      throw Object.assign(new Error("credentialId and hostId are required"), {
+        statusCode: 400,
+        code: "INVALID_TIER_CHECK_REQUEST",
+      });
+    }
+    return checkTierUsage(app.prisma, body.credentialId, body.hostId);
+  });
 
   app.post("/api/simulator/sdprop", async (request) => {
     const body = request.body as { nowMs?: number; lastRunMs?: number } | null;

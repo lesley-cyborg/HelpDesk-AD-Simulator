@@ -432,6 +432,69 @@ async function main() {
     tier: 1,
   });
 
+    // ---- P2b Part 5a: Tier 2 admin + tiered computer assets ------------------
+  // The tier rule needs a credential AND a host. Until computers carry a tier
+  // there is no "where", so tierViolation() could never fire.
+  await upsertObject({
+    id: "user-ws-tier2",
+    objectSid: makeSid(2003),
+    objectClass: "user",
+    cn: "Workstation Admin Tier2",
+    sAMAccountName: "ws.tier2",
+    userPrincipalName: "ws.tier2@novatide.local",
+    displayName: "Workstation Admin Tier2",
+    userAccountControl: 66048, // NORMAL_ACCOUNT | DONT_EXPIRE_PASSWORD
+    pwdLastSet: SEED_PWD_LAST_SET,
+    primaryGroupId: 513,
+    domainId: DOMAIN_ID,
+    parentId: "ou-admin-tier2",
+    tier: 2,
+  });
+
+  // [ASSUMPTION] DC lives in the Domain Controllers OU; server and workstation
+  // live in ou-it. Real AD would use dedicated Servers / Workstations OUs.
+  await upsertObject({
+    id: "comp-nvt-dc01",
+    objectSid: makeSid(3001),
+    objectClass: "computer",
+    cn: "NVT-DC01",
+    sAMAccountName: "NVT-DC01$",
+    displayName: "NVT-DC01",
+    userAccountControl: 532480, // SERVER_TRUST_ACCOUNT | DOMAIN_CONTROLLER
+    primaryGroupId: 516,        // Domain Controllers
+    domainId: DOMAIN_ID,
+    parentId: "ou-domain-controllers",
+    tier: 0,
+  });
+
+  await upsertObject({
+    id: "comp-nvt-srv01",
+    objectSid: makeSid(3002),
+    objectClass: "computer",
+    cn: "NVT-SRV01",
+    sAMAccountName: "NVT-SRV01$",
+    displayName: "NVT-SRV01",
+    userAccountControl: 8192, // SERVER_TRUST_ACCOUNT
+    primaryGroupId: 515,      // Domain Computers
+    domainId: DOMAIN_ID,
+    parentId: "ou-it",
+    tier: 1,
+  });
+
+  await upsertObject({
+    id: "comp-nvt-ws01",
+    objectSid: makeSid(3003),
+    objectClass: "computer",
+    cn: "NVT-WS01",
+    sAMAccountName: "NVT-WS01$",
+    displayName: "NVT-WS01",
+    userAccountControl: 4096, // WORKSTATION_TRUST_ACCOUNT
+    primaryGroupId: 515,
+    domainId: DOMAIN_ID,
+    parentId: "ou-it",
+    tier: 2,
+  });
+
   // P2b: Delegate reset/unlock to hd-tier1 on the Finance OU
   const financeOU = await prisma.directoryObject.findUnique({ where: { id: "ou-finance" } });
   if (financeOU) {
