@@ -127,5 +127,17 @@
 - Boundary behaviour at exactly the skew tolerance and exactly ticket expiry
   (we treat exactly-5-minutes as tolerated and exactly-expiry as expired).
 
+## P2c — DNS / SRV
+- Exact AD service-locator names in a real zone: `_ldap._tcp.dc._msdcs.<domain>`,
+  `_kerberos._tcp.<domain>`, `_gc._tcp.<domain>` (plus site-scoped variants and
+  `_kpasswd._tcp`, which we do not model yet).
+- RFC 2782 weighted selection: confirm the running-sum boundary behaviour and
+  that weight-0 records are meant to have a small but non-zero chance.
+- What a Windows client actually does when the preferred DNS server answers but
+  is not authoritative for the zone — does it fall back to the alternate server,
+  and after what timeout? Our model fails the lookup immediately.
+- Whether a client retries the next SRV target on connection failure, and how
+  many it tries before giving up.
+
 
 

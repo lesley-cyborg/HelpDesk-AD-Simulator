@@ -225,4 +225,13 @@ Append every phase; never delete history.
 - [ASSUMPTION] Failure-check order is skew -> pre-auth -> account state, so an
   unauthenticated caller cannot probe account existence. Logged in VERIFY.md.  
 
+## P2c Part 2 — DNS service location 
+- Real: clients locate DCs via SRV records; priority then weighted choice (RFC 2782); the SRV record carries the port. 
+  Simulated: identical ordering in `orderSrvRecords`, port read from the record, no port constants duplicated. 
+- Real: a client pointed at a non-authoritative DNS server cannot locate AD even when every DC is healthy. 
+  Simulated: `not-authoritative` failure, which is the acceptance case "fails at the SRV step". 
+- Real: one DC down, clients use another. Simulated: unavailable targets are skipped and the next ordered candidate is returned. 
+- [SIMPLIFIED] No resolver, no caching/TTL, no recursion, no site-scoped locator names, no alternate-DNS fallback. A reachable-but-wrong server fails at once. - [SIMPLIFIED] Weighted choice takes an injected `RandomInt` callback rather than importing the RNG module, keeping the function pure and pinnable in tests.
+
+
 
